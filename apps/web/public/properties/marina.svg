@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 900" role="img" aria-label="Dubai Marina skyline at dusk">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#132b3a"/>
+      <stop offset="0.55" stop-color="#3c5a63"/>
+      <stop offset="1" stop-color="#d9a978"/>
+    </linearGradient>
+    <linearGradient id="water" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1d4650"/>
+      <stop offset="1" stop-color="#0b1b26"/>
+    </linearGradient>
+    <linearGradient id="tower" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#25414d"/>
+      <stop offset="1" stop-color="#0e2029"/>
+    </linearGradient>
+    <linearGradient id="glass" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#8fb3b7" stop-opacity="0.75"/>
+      <stop offset="1" stop-color="#3d616a" stop-opacity="0.2"/>
+    </linearGradient>
+    <linearGradient id="sun" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f6d9b0"/>
+      <stop offset="1" stop-color="#e0a56b"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="900" fill="url(#sky)"/>
+  <circle cx="875" cy="330" r="86" fill="url(#sun)" opacity="0.9"/>
+  <circle cx="875" cy="330" r="130" fill="#f6d9b0" opacity="0.12"/>
+  <g fill="url(#tower)">
+    <rect x="60" y="260" width="110" height="420" rx="6"/>
+    <rect x="190" y="190" width="90" height="490" rx="6"/>
+    <rect x="300" y="300" width="130" height="380" rx="8"/>
+    <rect x="450" y="150" width="80" height="530" rx="6"/>
+    <rect x="550" y="240" width="120" height="440" rx="8"/>
+    <rect x="690" y="210" width="70" height="470" rx="6"/>
+    <rect x="930" y="270" width="105" height="410" rx="6"/>
+    <rect x="1055" y="330" width="90" height="350" rx="6"/>
+  </g>
+  <g fill="url(#glass)">
+    <rect x="78" y="285" width="74" height="360" rx="3" opacity="0.5"/>
+    <rect x="206" y="215" width="58" height="430" rx="3" opacity="0.45"/>
+    <rect x="322" y="325" width="86" height="320" rx="3" opacity="0.4"/>
+    <rect x="468" y="175" width="44" height="470" rx="3" opacity="0.5"/>
+    <rect x="572" y="265" width="76" height="380" rx="3" opacity="0.45"/>
+    <rect x="706" y="235" width="38" height="410" rx="3" opacity="0.4"/>
+    <rect x="950" y="295" width="65" height="350" rx="3" opacity="0.45"/>
+    <rect x="1073" y="355" width="54" height="290" rx="3" opacity="0.4"/>
+  </g>
+  <g fill="#f4c98d" opacity="0.75">
+    <rect x="90" y="340" width="10" height="12"/><rect x="112" y="380" width="10" height="12"/>
+    <rect x="134" y="340" width="10" height="12"/><rect x="218" y="300" width="9" height="11"/>
+    <rect x="240" y="350" width="9" height="11"/><rect x="218" y="410" width="9" height="11"/>
+    <rect x="340" y="400" width="11" height="12"/><rect x="368" y="450" width="11" height="12"/>
+    <rect x="480" y="280" width="8" height="10"/><rect x="500" y="340" width="8" height="10"/>
+    <rect x="480" y="400" width="8" height="10"/><rect x="590" y="330" width="10" height="12"/>
+    <rect x="620" y="390" width="10" height="12"/><rect x="590" y="450" width="10" height="12"/>
+    <rect x="716" y="300" width="8" height="10"/><rect x="734" y="360" width="8" height="10"/>
+    <rect x="966" y="350" width="10" height="12"/><rect x="992" y="410" width="10" height="12"/>
+    <rect x="1088" y="400" width="9" height="11"/><rect x="1112" y="460" width="9" height="11"/>
+  </g>
+  <rect y="680" width="1200" height="220" fill="url(#water)"/>
+  <g opacity="0.35" fill="#e9b77f">
+    <rect x="196" y="700" width="76" height="4" rx="2"/>
+    <rect x="300" y="720" width="118" height="4" rx="2"/>
+    <rect x="470" y="706" width="52" height="3" rx="2"/>
+    <rect x="570" y="736" width="88" height="4" rx="2"/>
+    <rect x="930" y="712" width="96" height="4" rx="2"/>
+    <rect x="1050" y="744" width="80" height="4" rx="2"/>
+  </g>
+  <g opacity="0.28" stroke="#e9b77f" stroke-width="2">
+    <path d="M0 780h1200M0 824h1200M0 866h1200"/>
+  </g>
+  <g fill="#07141c" opacity="0.9">
+    <rect x="0" y="662" width="1200" height="18"/>
+    <rect x="130" y="636" width="3" height="28"/><rect x="330" y="636" width="3" height="28"/>
+    <rect x="640" y="636" width="3" height="28"/><rect x="900" y="636" width="3" height="28"/>
+  </g>
+</svg>

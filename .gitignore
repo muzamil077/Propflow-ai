@@ -1,0 +1,17 @@
+node_modules/
+dist/
+.next/
+out/
+build/
+coverage/
+*.tsbuildinfo
+.env
+.env.local
+.env.*.local
+!.env.example
+.DS_Store
+Thumbs.db
+.vercel
+.turbo
+apps/api/prisma/migrations/dev.db*
+*.log

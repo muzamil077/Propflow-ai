@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 900" role="img" aria-label="Penthouse terrace with infinity pool overlooking the city">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f7d9b4"/>
+      <stop offset="0.5" stop-color="#d9a98e"/>
+      <stop offset="1" stop-color="#78697a"/>
+    </linearGradient>
+    <linearGradient id="pool" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#79c4c4"/>
+      <stop offset="1" stop-color="#1f6f78"/>
+    </linearGradient>
+    <linearGradient id="deck" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#e6dccb"/>
+      <stop offset="1" stop-color="#c3b49d"/>
+    </linearGradient>
+    <linearGradient id="city" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#5a5b66"/>
+      <stop offset="1" stop-color="#373c46"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="900" fill="url(#sky)"/>
+  <circle cx="950" cy="250" r="78" fill="#fbe3c1" opacity="0.9"/>
+  <g fill="url(#city)" opacity="0.9">
+    <rect x="40" y="430" width="70" height="240"/>
+    <rect x="130" y="370" width="52" height="300"/>
+    <rect x="200" y="460" width="90" height="210"/>
+    <rect x="310" y="340" width="60" height="330"/>
+    <rect x="390" y="420" width="80" height="250"/>
+    <rect x="490" y="300" width="44" height="370"/>
+    <rect x="550" y="390" width="100" height="280"/>
+    <rect x="670" y="350" width="64" height="320"/>
+    <rect x="750" y="440" width="90" height="230"/>
+    <rect x="860" y="330" width="52" height="340"/>
+    <rect x="930" y="420" width="80" height="250"/>
+    <rect x="1030" y="380" width="60" height="290"/>
+    <rect x="1110" y="450" width="90" height="220"/>
+  </g>
+  <g fill="#f5c98f" opacity="0.55">
+    <rect x="58" y="470" width="7" height="9"/><rect x="82" y="520" width="7" height="9"/>
+    <rect x="146" y="410" width="6" height="8"/><rect x="164" y="470" width="6" height="8"/>
+    <rect x="326" y="380" width="7" height="9"/><rect x="346" y="440" width="7" height="9"/>
+    <rect x="502" y="340" width="5" height="7"/><rect x="516" y="400" width="5" height="7"/>
+    <rect x="684" y="390" width="7" height="9"/><rect x="706" y="450" width="7" height="9"/>
+    <rect x="876" y="370" width="6" height="8"/><rect x="892" y="430" width="6" height="8"/>
+    <rect x="1046" y="420" width="7" height="9"/><rect x="1066" y="480" width="7" height="9"/>
+  </g>
+  <rect y="620" width="1200" height="280" fill="url(#deck)"/>
+  <g>
+    <path d="M120 650h960v70c0 30-30 50-60 50H180c-30 0-60-20-60-50z" fill="url(#pool)"/>
+    <path d="M120 650h960v16H120z" fill="#a8ded8" opacity="0.7"/>
+    <path d="M160 700h880M220 730h760" stroke="#b9e6e0" stroke-width="2" opacity="0.4"/>
+  </g>
+  <g>
+    <rect x="880" y="500" width="220" height="16" rx="8" fill="#4b4034"/>
+    <rect x="900" y="516" width="12" height="110" fill="#3d342b"/>
+    <rect x="1070" y="516" width="12" height="110" fill="#3d342b"/>
+    <rect x="920" y="440" width="70" height="60" rx="8" fill="#f1e9db"/>
+    <rect x="1005" y="460" width="50" height="40" rx="6" fill="#c9b28f"/>
+  </g>
+  <g>
+    <rect x="90" y="720" width="180" height="18" rx="9" fill="#f2ecdf"/>
+    <rect x="104" y="738" width="12" height="70" fill="#6d5b45"/>
+    <rect x="240" y="738" width="12" height="70" fill="#6d5b45"/>
+    <circle cx="330" cy="790" r="42" fill="#6f8c68"/>
+    <rect x="318" y="820" width="24" height="60" fill="#5b4936"/>
+  </g>
+  <g opacity="0.4">
+    <path d="M0 840h1200" stroke="#fff" stroke-width="2"/>
+    <path d="M0 870h1200" stroke="#fff" stroke-width="1"/>
+  </g>
+</svg>

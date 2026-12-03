@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 900" role="img" aria-label="Jumeirah Village Circle community buildings">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#bcdbe4"/>
+      <stop offset="1" stop-color="#f5e7cf"/>
+    </linearGradient>
+    <linearGradient id="building" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f0e9dc"/>
+      <stop offset="1" stop-color="#cbbca6"/>
+    </linearGradient>
+    <linearGradient id="building2" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#e3d8c6"/>
+      <stop offset="1" stop-color="#b7a58b"/>
+    </linearGradient>
+    <linearGradient id="ground" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#8fa07a"/>
+      <stop offset="1" stop-color="#68795a"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="900" fill="url(#sky)"/>
+  <circle cx="220" cy="180" r="70" fill="#fbe7c3" opacity="0.8"/>
+  <g fill="url(#building)">
+    <rect x="80" y="300" width="180" height="360" rx="6"/>
+    <rect x="290" y="220" width="150" height="440" rx="6"/>
+    <rect x="470" y="340" width="200" height="320" rx="6"/>
+    <rect x="700" y="270" width="140" height="390" rx="6"/>
+    <rect x="870" y="330" width="170" height="330" rx="6"/>
+    <rect x="1060" y="380" width="100" height="280" rx="6"/>
+  </g>
+  <g fill="url(#building2)">
+    <rect x="250" y="420" width="30" height="240"/>
+    <rect x="450" y="390" width="16" height="270"/>
+    <rect x="680" y="360" width="16" height="300"/>
+  </g>
+  <g fill="#6f8f92" opacity="0.6">
+    <rect x="102" y="330" width="44" height="40"/><rect x="164" y="330" width="44" height="40"/>
+    <rect x="102" y="392" width="44" height="40"/><rect x="164" y="392" width="44" height="40"/>
+    <rect x="102" y="454" width="44" height="40"/><rect x="164" y="454" width="44" height="40"/>
+    <rect x="310" y="250" width="40" height="36"/><rect x="372" y="250" width="40" height="36"/>
+    <rect x="310" y="308" width="40" height="36"/><rect x="372" y="308" width="40" height="36"/>
+    <rect x="310" y="366" width="40" height="36"/><rect x="372" y="366" width="40" height="36"/>
+    <rect x="310" y="424" width="40" height="36"/><rect x="372" y="424" width="40" height="36"/>
+    <rect x="492" y="370" width="56" height="42"/><rect x="570" y="370" width="56" height="42"/>
+    <rect x="492" y="432" width="56" height="42"/><rect x="570" y="432" width="56" height="42"/>
+    <rect x="492" y="494" width="56" height="42"/><rect x="570" y="494" width="56" height="42"/>
+    <rect x="720" y="300" width="40" height="36"/><rect x="780" y="300" width="40" height="36"/>
+    <rect x="720" y="358" width="40" height="36"/><rect x="780" y="358" width="40" height="36"/>
+    <rect x="720" y="416" width="40" height="36"/><rect x="780" y="416" width="40" height="36"/>
+    <rect x="892" y="360" width="50" height="40"/><rect x="962" y="360" width="50" height="40"/>
+    <rect x="892" y="420" width="50" height="40"/><rect x="962" y="420" width="50" height="40"/>
+    <rect x="892" y="480" width="50" height="40"/><rect x="962" y="480" width="50" height="40"/>
+  </g>
+  <rect y="650" width="1200" height="250" fill="url(#ground)"/>
+  <path d="M0 690c160 40 300-20 470 10s330 40 470 0 260-30 260-30v230H0z" fill="#7b8d67" opacity="0.7"/>
+  <g>
+    <rect x="470" y="690" width="260" height="60" rx="10" fill="#d8cdb8"/>
+    <rect x="500" y="702" width="200" height="36" rx="6" fill="#8bb4b6"/>
+    <rect x="470" y="750" width="260" height="12" fill="#b8a88f"/>
+  </g>
+  <g fill="#4f7148">
+    <circle cx="170" cy="700" r="40"/><circle cx="230" cy="720" r="30"/>
+    <circle cx="940" cy="700" r="46"/><circle cx="1010" cy="720" r="34"/>
+    <rect x="164" y="730" width="12" height="70" fill="#6a5238"/>
+    <rect x="934" y="735" width="12" height="70" fill="#6a5238"/>
+  </g>
+  <g fill="#e9dfcb" opacity="0.8">
+    <rect x="60" y="800" width="180" height="12" rx="6"/>
+    <rect x="820" y="810" width="160" height="12" rx="6"/>
+  </g>
+</svg>

@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 900" role="img" aria-label="Modern office lobby with glass walls">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#e8e4da"/>
+      <stop offset="1" stop-color="#cfc8ba"/>
+    </linearGradient>
+    <linearGradient id="glass" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#a8c4c8"/>
+      <stop offset="1" stop-color="#5d7d85"/>
+    </linearGradient>
+    <linearGradient id="floor" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#9d9588"/>
+      <stop offset="1" stop-color="#726b60"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="900" fill="url(#bg)"/>
+  <rect y="650" width="1200" height="250" fill="url(#floor)"/>
+  <g stroke="#b9b1a4" stroke-width="2" opacity="0.5">
+    <path d="M0 730h1200M0 820h1200M250 650v250M520 650v250M800 650v250M1050 650v250"/>
+  </g>
+  <rect x="60" y="70" width="560" height="560" fill="#26363b"/>
+  <rect x="76" y="86" width="528" height="528" fill="url(#glass)"/>
+  <g fill="#8aa8ae" opacity="0.65">
+    <rect x="120" y="300" width="48" height="314"/>
+    <rect x="190" y="240" width="38" height="374"/>
+    <rect x="250" y="350" width="64" height="264"/>
+    <rect x="350" y="270" width="46" height="344"/>
+    <rect x="430" y="330" width="70" height="284"/>
+    <rect x="530" y="260" width="42" height="354"/>
+  </g>
+  <g stroke="#d9d2c5" stroke-width="6" opacity="0.8">
+    <path d="M76 260h528M76 430h528M76 600h528M210 86v528M370 86v528M500 86v528"/>
+  </g>
+  <g>
+    <rect x="720" y="420" width="380" height="34" rx="8" fill="#3a3028"/>
+    <rect x="750" y="454" width="14" height="150" fill="#2a231e"/>
+    <rect x="1050" y="454" width="14" height="150" fill="#2a231e"/>
+    <rect x="800" y="360" width="150" height="60" rx="6" fill="#1f2a2d"/>
+    <rect x="816" y="374" width="118" height="32" rx="3" fill="#7e9ea3"/>
+    <rect x="980" y="392" width="34" height="28" rx="4" fill="#c7b49a"/>
+    <ellipse cx="860" cy="438" rx="46" ry="8" fill="#1f2a2d" opacity="0.5"/>
+  </g>
+  <g>
+    <rect x="690" y="120" width="26" height="310" fill="#313b3c"/>
+    <rect x="716" y="120" width="190" height="150" rx="4" fill="#f3eee4"/>
+    <rect x="734" y="138" width="154" height="86" rx="3" fill="#b8c8c5"/>
+    <rect x="734" y="238" width="110" height="8" rx="4" fill="#c8bdac"/>
+    <circle cx="1030" cy="600" r="52" fill="#5f7a5e"/>
+    <rect x="1018" y="640" width="24" height="80" fill="#6d5a43"/>
+  </g>
+  <g fill="#f5efe3" opacity="0.75">
+    <rect x="160" y="640" width="260" height="20" rx="6"/>
+    <rect x="200" y="660" width="16" height="60" fill="#5b5147"/>
+    <rect x="370" y="660" width="16" height="60" fill="#5b5147"/>
+  </g>
+  <rect width="1200" height="900" fill="#dbe7e4" opacity="0.08"/>
+</svg>

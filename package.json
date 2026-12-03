@@ -1,0 +1,38 @@
+{
+  "name": "propflow",
+  "version": "0.1.0",
+  "private": true,
+  "description": "PropFlow AI — AI-powered real estate lead management and follow-up platform",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "concurrently -n api,web -c blue,green \"npm:dev:api\" \"npm:dev:web\"",
+    "dev:api": "npm run dev -w @propflow/api",
+    "dev:web": "npm run dev -w @propflow/web",
+    "build": "npm run build -w @propflow/shared && npm run build -w @propflow/api && npm run build -w @propflow/web",
+    "db:migrate": "npm run db:migrate -w @propflow/api",
+    "db:deploy": "npm run db:deploy -w @propflow/api",
+    "db:seed": "npm run db:seed -w @propflow/api",
+    "db:reset": "npm run db:reset -w @propflow/api",
+    "db:studio": "npm run db:studio -w @propflow/api",
+    "typecheck": "npm run typecheck -w @propflow/api && npm run typecheck -w @propflow/web",
+    "test": "npm run test -w @propflow/api",
+    "format": "prettier --write \"**/*.{ts,tsx,js,json,md,css}\" --ignore-path .gitignore"
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.1",
+    "prettier": "^3.6.2",
+    "typescript": "^5.9.3"
+  },
+  "allowScripts": {
+    "@prisma/client@6.19.3": true,
+    "prisma@6.19.3": true,
+    "@prisma/engines@6.19.3": true,
+    "esbuild@0.27.7": true,
+    "esbuild@0.28.2": true,
+    "@parcel/watcher@2.6.0": true,
+    "@scarf/scarf": false
+  }
+}

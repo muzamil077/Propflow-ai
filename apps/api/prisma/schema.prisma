@@ -1,0 +1,992 @@
+// PropFlow AI — Prisma schema
+// PostgreSQL (Neon in production, local Prisma Postgres for development)
+// Marketplace: public search, agents, owner requests, listing verification.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+// ── Enums ────────────────────────────────────────────────────────────────────
+
+enum Role {
+  PLATFORM_ADMIN
+  AGENCY_OWNER
+  MANAGER
+  AGENT
+}
+
+enum AgencyStatus {
+  PENDING
+  APPROVED
+  SUSPENDED
+  REJECTED
+}
+
+enum Plan {
+  TRIAL
+  STARTER
+  PROFESSIONAL
+  ENTERPRISE
+}
+
+enum PropertyPurpose {
+  SALE
+  RENT
+}
+
+enum PropertyType {
+  APARTMENT
+  VILLA
+  TOWNHOUSE
+  PENTHOUSE
+  STUDIO
+  OFFICE
+  LAND
+}
+
+enum PropertyStatus {
+  DRAFT
+  AVAILABLE
+  RESERVED
+  SOLD
+  RENTED
+  ARCHIVED
+}
+
+enum LeadIntent {
+  BUY
+  RENT
+  INVEST
+  UNKNOWN
+}
+
+enum LeadStatus {
+  NEW
+  QUALIFYING
+  QUALIFIED
+  VIEWING_OFFERED
+  VIEWING_BOOKED
+  HANDED_OVER
+  NURTURING
+  NEGOTIATING
+  WON
+  LOST
+  OPTED_OUT
+}
+
+enum LeadTemperature {
+  HOT
+  WARM
+  COLD
+}
+
+enum Timeline {
+  IMMEDIATE
+  ONE_TO_THREE_MONTHS
+  THREE_TO_SIX_MONTHS
+  SIX_PLUS_MONTHS
+  UNKNOWN
+}
+
+enum Financing {
+  CASH
+  MORTGAGE_APPROVED
+  MORTGAGE_PRE_APPROVED
+  NEEDS_MORTGAGE
+  UNDECIDED
+}
+
+enum LeadSource {
+  WEBSITE_CHAT
+  WEBSITE_FORM
+  REFERRAL
+  PORTAL
+  SOCIAL
+  PHONE
+  WALK_IN
+  CSV
+}
+
+enum ViewingStatus {
+  SCHEDULED
+  CONFIRMED
+  COMPLETED
+  NO_SHOW
+  CANCELLED
+  RESCHEDULED
+}
+
+enum ViewingReminderType {
+  H24
+  H2
+}
+
+enum FollowUpStatus {
+  ACTIVE
+  PAUSED
+  COMPLETED
+  STOPPED
+}
+
+enum Channel {
+  EMAIL
+  WHATSAPP
+  SMS
+  IN_APP
+}
+
+enum ConversationMode {
+  AI
+  HUMAN
+  CLOSED
+}
+
+enum MessageRole {
+  USER
+  ASSISTANT
+  AGENT
+  SYSTEM
+}
+
+enum ToolCallStatus {
+  SUCCESS
+  ERROR
+}
+
+enum NotificationType {
+  NEW_LEAD
+  HOT_LEAD
+  VIEWING_BOOKED
+  VIEWING_REMINDER
+  VIEWING_CANCELLED
+  HANDOVER
+  FOLLOW_UP
+  SYSTEM
+}
+
+enum KnowledgeStatus {
+  DRAFT
+  APPROVED
+  ARCHIVED
+}
+
+enum EmailStatus {
+  QUEUED
+  SENT
+  FAILED
+  DELIVERED
+  OPENED
+}
+
+// ── Tenancy & identity ───────────────────────────────────────────────────────
+
+model Agency {
+  id              String       @id @default(cuid())
+  name            String
+  slug            String       @unique
+  status          AgencyStatus @default(PENDING)
+  plan            Plan         @default(TRIAL)
+  logoUrl         String?
+  description     String?      @db.Text
+  website         String?
+  phone           String?
+  email           String?
+  address         String?
+  city            String       @default("Dubai")
+  areasServed     String[]     @default([])
+  brandColor      String       @default("#0E9F6E")
+  timezone        String       @default("Asia/Dubai")
+  trialEndsAt     DateTime?
+  approvedAt      DateTime?
+  rejectionReason String?
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  settings               AgencySettings?
+  members                AgencyMember[]
+  invitations            Invitation[]
+  properties             Property[]
+  leads                  Lead[]
+  conversations          AiConversation[]
+  availability           AgentAvailability[]
+  availabilityExceptions AvailabilityException[]
+  viewings               Viewing[]
+  followUpSteps          FollowUpStep[]
+  followUpSequences      FollowUpSequence[]
+  emailNotifications     EmailNotification[]
+  knowledgeSources       KnowledgeSource[]
+  notifications          Notification[]
+  supportTickets         SupportTicket[]
+  ownerRequests          OwnerRequest[]
+  auditLogs              AuditLog[]
+  aiUsageEvents          AiUsageEvent[]
+
+  @@index([status])
+}
+
+model User {
+  id                 String    @id @default(cuid())
+  email              String    @unique
+  passwordHash       String
+  name               String
+  phone              String?
+  avatarUrl          String?
+  isActive           Boolean   @default(true)
+  isPlatformAdmin    Boolean   @default(false)
+  languages          String[]  @default([])
+  specialties        String[]  @default([])
+  bio                String?   @db.Text
+  verifiedAgent      Boolean   @default(false)
+  avgResponseMinutes Int?
+  lastLoginAt        DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  memberships                AgencyMember[]
+  assignedLeads              Lead[]                  @relation("LeadAssignee")
+  leadAssignments            LeadAssignment[]        @relation("AssignmentAgent")
+  assignmentsMade            LeadAssignment[]        @relation("AssignmentMadeBy")
+  viewings                   Viewing[]               @relation("ViewingAgent")
+  createdViewings            Viewing[]               @relation("ViewingCreatedBy")
+  leadNotes                  LeadNote[]
+  leadStatusChanges          LeadStatusHistory[]     @relation("LeadStatusChangedBy")
+  propertyStatusChanges      PropertyStatusHistory[] @relation("PropertyStatusChangedBy")
+  conversationsAssigned      AiConversation[]        @relation("ConversationAgent")
+  agentMessages              AiMessage[]
+  notifications              Notification[]
+  auditLogs                  AuditLog[]
+  invitationsSent            Invitation[]            @relation("InvitedBy")
+  knowledgeSourcesCreated    KnowledgeSource[]       @relation("KnowledgeSourceCreatedBy")
+  knowledgeDocumentsApproved KnowledgeDocument[]     @relation("KnowledgeApprovedBy")
+  supportTicketsAssigned     SupportTicket[]         @relation("TicketAssignee")
+  availability               AgentAvailability[]
+  availabilityExceptions     AvailabilityException[]
+  ownerRequestsAssigned      OwnerRequest[]          @relation("OwnerRequestAssignee")
+
+  @@index([email])
+}
+
+model AgencyMember {
+  id        String   @id @default(cuid())
+  agencyId  String
+  userId    String
+  role      Role     @default(AGENT)
+  title     String?
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  agency Agency @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([agencyId, userId])
+  @@index([userId])
+}
+
+model AgencySettings {
+  id                     String   @id @default(cuid())
+  agencyId               String   @unique
+  quietHoursEnabled      Boolean  @default(true)
+  quietHoursStart        String   @default("21:00")
+  quietHoursEnd          String   @default("08:00")
+  viewingDurationMinutes Int      @default(45)
+  bufferMinutes          Int      @default(15)
+  maxFollowUps           Int      @default(4)
+  followUpDays           Int[]    @default([1, 3, 7, 14])
+  autoAssign             Boolean  @default(true)
+  hotLeadThreshold       Int      @default(70)
+  consentText            String   @default("I agree to receive follow-up messages from this agency. I can opt out at any time.") @db.Text
+  createdAt              DateTime @default(now())
+  updatedAt              DateTime @updatedAt
+
+  agency Agency @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+}
+
+model Invitation {
+  id          String    @id @default(cuid())
+  agencyId    String
+  email       String
+  role        Role      @default(AGENT)
+  token       String    @unique
+  status      String    @default("PENDING")
+  invitedById String
+  expiresAt   DateTime
+  acceptedAt  DateTime?
+  createdAt   DateTime  @default(now())
+
+  agency    Agency @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+  invitedBy User   @relation("InvitedBy", fields: [invitedById], references: [id], onDelete: Cascade)
+
+  @@index([agencyId, status])
+  @@index([email])
+}
+
+// ── Property catalog ─────────────────────────────────────────────────────────
+
+model Property {
+  id              String          @id @default(cuid())
+  agencyId        String
+  reference       String          @unique
+  title           String
+  description     String          @db.Text
+  purpose         PropertyPurpose
+  type            PropertyType
+  status          PropertyStatus  @default(DRAFT)
+  priceMinor      BigInt
+  currency        String          @default("AED")
+  bedrooms        Int             @default(0)
+  bathrooms       Int             @default(0)
+  sizeSqft        Int             @default(0)
+  community       String
+  address         String?
+  city            String          @default("Dubai")
+  latitude        Float?
+  longitude       Float?
+  lastConfirmedAt DateTime?
+  furnished       Boolean         @default(false)
+  isNewProject    Boolean         @default(false)
+  developerName   String?
+  handoverAt      DateTime?
+  featuredUntil   DateTime?
+  featured        Boolean         @default(false)
+  listedAt        DateTime?
+  externalRef     String?
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  agency        Agency                  @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+  images        PropertyImage[]
+  features      PropertyFeature[]
+  statusHistory PropertyStatusHistory[]
+  leadLinks     LeadProperty[]
+  primaryLeads  Lead[]                  @relation("LeadPrimaryProperty")
+  viewings      Viewing[]
+  conversations AiConversation[]
+
+  @@unique([agencyId, externalRef])
+  @@index([agencyId, status, purpose])
+  @@index([agencyId, community])
+  @@index([agencyId, featured])
+}
+
+model PropertyImage {
+  id         String   @id @default(cuid())
+  propertyId String
+  url        String
+  alt        String?
+  sortOrder  Int      @default(0)
+  createdAt  DateTime @default(now())
+
+  property Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+
+  @@index([propertyId, sortOrder])
+}
+
+model PropertyFeature {
+  id         String @id @default(cuid())
+  propertyId String
+  label      String
+
+  property Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+
+  @@unique([propertyId, label])
+}
+
+model PropertyStatusHistory {
+  id          String          @id @default(cuid())
+  propertyId  String
+  fromStatus  PropertyStatus?
+  toStatus    PropertyStatus
+  changedById String?
+  note        String?
+  createdAt   DateTime        @default(now())
+
+  property  Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  changedBy User?    @relation("PropertyStatusChangedBy", fields: [changedById], references: [id], onDelete: SetNull)
+
+  @@index([propertyId, createdAt])
+}
+
+// ── Leads ────────────────────────────────────────────────────────────────────
+
+model Lead {
+  id                String          @id @default(cuid())
+  agencyId          String
+  reference         String          @unique
+  firstName         String
+  lastName          String?
+  email             String?
+  phone             String?
+  source            LeadSource      @default(WEBSITE_CHAT)
+  status            LeadStatus      @default(NEW)
+  temperature       LeadTemperature @default(COLD)
+  score             Int             @default(0)
+  scoreReasons      Json?
+  intent            LeadIntent      @default(UNKNOWN)
+  primaryPropertyId String?
+  assignedToId      String?
+  assignedAt        DateTime?
+  lastActivityAt    DateTime        @default(now())
+  lastInboundAt     DateTime?
+  nextFollowUpAt    DateTime?
+  consentEmail      Boolean         @default(false)
+  consentWhatsapp   Boolean         @default(false)
+  consentAt         DateTime?
+  consentSource     String?
+  unsubscribeToken  String?         @unique
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+
+  agency             Agency              @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+  primaryProperty    Property?           @relation("LeadPrimaryProperty", fields: [primaryPropertyId], references: [id], onDelete: SetNull)
+  assignedTo         User?               @relation("LeadAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
+  preferences        LeadPreference?
+  scores             LeadScore[]
+  notes              LeadNote[]
+  statusHistory      LeadStatusHistory[]
+  assignments        LeadAssignment[]
+  propertyLinks      LeadProperty[]
+  conversations      AiConversation[]
+  viewings           Viewing[]
+  followUpSequence   FollowUpSequence?
+  optOut             OptOut?
+  consentRecords     ConsentRecord[]
+  notifications      Notification[]
+  emailNotifications EmailNotification[]
+  supportTickets     SupportTicket[]
+
+  @@index([agencyId, status])
+  @@index([agencyId, temperature])
+  @@index([assignedToId])
+  @@index([agencyId, lastActivityAt])
+}
+
+model LeadPreference {
+  id             String        @id @default(cuid())
+  leadId         String        @unique
+  intent         LeadIntent?
+  budgetMinMinor BigInt?
+  budgetMaxMinor BigInt?
+  areas          String[]      @default([])
+  propertyType   PropertyType?
+  bedrooms       Int?
+  timeline       Timeline?
+  financing      Financing?
+  notes          String?       @db.Text
+  updatedAt      DateTime      @updatedAt
+
+  lead Lead @relation(fields: [leadId], references: [id], onDelete: Cascade)
+}
+
+model LeadScore {
+  id          String          @id @default(cuid())
+  leadId      String
+  score       Int
+  temperature LeadTemperature
+  reasons     Json
+  source      String          @default("RULES")
+  createdAt   DateTime        @default(now())
+
+  lead Lead @relation(fields: [leadId], references: [id], onDelete: Cascade)
+
+  @@index([leadId, createdAt])
+}
+
+model LeadNote {
+  id        String   @id @default(cuid())
+  leadId    String
+  authorId  String
+  body      String   @db.Text
+  createdAt DateTime @default(now())
+
+  lead   Lead @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  author User @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  @@index([leadId, createdAt])
+}
+
+model LeadStatusHistory {
+  id          String      @id @default(cuid())
+  leadId      String
+  fromStatus  LeadStatus?
+  toStatus    LeadStatus
+  changedById String?
+  reason      String?
+  createdAt   DateTime    @default(now())
+
+  lead      Lead  @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  changedBy User? @relation("LeadStatusChangedBy", fields: [changedById], references: [id], onDelete: SetNull)
+
+  @@index([leadId, createdAt])
+}
+
+model LeadAssignment {
+  id           String    @id @default(cuid())
+  leadId       String
+  agentId      String
+  assignedById String?
+  isActive     Boolean   @default(true)
+  reason       String?
+  createdAt    DateTime  @default(now())
+  endedAt      DateTime?
+
+  lead       Lead  @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  agent      User  @relation("AssignmentAgent", fields: [agentId], references: [id], onDelete: Cascade)
+  assignedBy User? @relation("AssignmentMadeBy", fields: [assignedById], references: [id], onDelete: SetNull)
+
+  @@index([leadId, isActive])
+  @@index([agentId])
+}
+
+model LeadProperty {
+  id         String   @id @default(cuid())
+  leadId     String
+  propertyId String
+  createdAt  DateTime @default(now())
+
+  lead     Lead     @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  property Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+
+  @@unique([leadId, propertyId])
+  @@index([propertyId])
+}
+
+model ConsentRecord {
+  id        String   @id @default(cuid())
+  leadId    String
+  channel   Channel
+  granted   Boolean
+  source    String
+  createdAt DateTime @default(now())
+
+  lead Lead @relation(fields: [leadId], references: [id], onDelete: Cascade)
+
+  @@index([leadId, createdAt])
+}
+
+model OptOut {
+  id        String   @id @default(cuid())
+  leadId    String   @unique
+  token     String   @unique
+  email     String?
+  reason    String?
+  source    String   @default("EMAIL_LINK")
+  createdAt DateTime @default(now())
+
+  lead Lead @relation(fields: [leadId], references: [id], onDelete: Cascade)
+}
+
+// ── AI conversations ─────────────────────────────────────────────────────────
+
+model AiConversation {
+  id              String           @id @default(cuid())
+  agencyId        String
+  leadId          String
+  propertyId      String?
+  assignedAgentId String?
+  publicToken     String           @unique
+  mode            ConversationMode @default(AI)
+  summary         String?          @db.Text
+  state           Json?
+  lastMessageAt   DateTime?
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+
+  agency         Agency          @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+  lead           Lead            @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  property       Property?       @relation(fields: [propertyId], references: [id], onDelete: SetNull)
+  assignedAgent  User?           @relation("ConversationAgent", fields: [assignedAgentId], references: [id], onDelete: SetNull)
+  messages       AiMessage[]
+  toolCalls      AiToolCall[]
+  usageEvents    AiUsageEvent[]
+  supportTickets SupportTicket[]
+
+  @@index([agencyId, mode])
+  @@index([leadId])
+  @@index([lastMessageAt])
+}
+
+model AiMessage {
+  id             String      @id @default(cuid())
+  conversationId String
+  role           MessageRole
+  content        String      @db.Text
+  agentId        String?
+  metadata       Json?
+  createdAt      DateTime    @default(now())
+
+  conversation AiConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  agent        User?          @relation(fields: [agentId], references: [id], onDelete: SetNull)
+
+  @@index([conversationId, createdAt])
+}
+
+model AiToolCall {
+  id             String         @id @default(cuid())
+  conversationId String
+  toolName       String
+  input          Json
+  output         Json?
+  status         ToolCallStatus @default(SUCCESS)
+  error          String?        @db.Text
+  durationMs     Int?
+  createdAt      DateTime       @default(now())
+
+  conversation AiConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId, createdAt])
+  @@index([toolName])
+}
+
+model AiUsageEvent {
+  id             String   @id @default(cuid())
+  agencyId       String
+  conversationId String?
+  provider       String
+  model          String
+  inputTokens    Int      @default(0)
+  outputTokens   Int      @default(0)
+  costUsd        Decimal  @default(0) @db.Decimal(10, 6)
+  createdAt      DateTime @default(now())
+
+  agency       Agency          @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+  conversation AiConversation? @relation(fields: [conversationId], references: [id], onDelete: SetNull)
+
+  @@index([agencyId, createdAt])
+}
+
+// ── Scheduling ───────────────────────────────────────────────────────────────
+
+model AgentAvailability {
+  id        String   @id @default(cuid())
+  agencyId  String
+  agentId   String
+  dayOfWeek Int
+  startTime String
+  endTime   String
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  agency Agency @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+  agent  User   @relation(fields: [agentId], references: [id], onDelete: Cascade)
+
+  @@unique([agentId, dayOfWeek, startTime])
+  @@index([agencyId])
+}
+
+model AvailabilityException {
+  id          String   @id @default(cuid())
+  agencyId    String
+  agentId     String
+  date        DateTime @db.Date
+  isAvailable Boolean  @default(false)
+  startTime   String?
+  endTime     String?
+  reason      String?
+  createdAt   DateTime @default(now())
+
+  agency Agency @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+  agent  User   @relation(fields: [agentId], references: [id], onDelete: Cascade)
+
+  @@unique([agentId, date])
+  @@index([agencyId, date])
+}
+
+model Viewing {
+  id          String        @id @default(cuid())
+  agencyId    String
+  reference   String        @unique
+  leadId      String
+  propertyId  String
+  agentId     String
+  createdById String?
+  manageToken String        @unique
+  startsAt    DateTime
+  endsAt      DateTime
+  status      ViewingStatus @default(SCHEDULED)
+  notes       String?       @db.Text
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  agency             Agency              @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+  lead               Lead                @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  property           Property            @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  agent              User                @relation("ViewingAgent", fields: [agentId], references: [id], onDelete: Cascade)
+  createdBy          User?               @relation("ViewingCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  reminders          ViewingReminder[]
+  emailNotifications EmailNotification[]
+
+  @@unique([agentId, startsAt])
+  @@index([agencyId, startsAt])
+  @@index([leadId])
+  @@index([propertyId])
+}
+
+model ViewingReminder {
+  id           String              @id @default(cuid())
+  viewingId    String
+  type         ViewingReminderType
+  scheduledFor DateTime
+  sentAt       DateTime?
+  status       String              @default("PENDING")
+  createdAt    DateTime            @default(now())
+
+  viewing Viewing @relation(fields: [viewingId], references: [id], onDelete: Cascade)
+
+  @@unique([viewingId, type])
+  @@index([scheduledFor, status])
+}
+
+// ── Follow-up automation ─────────────────────────────────────────────────────
+
+model FollowUpStep {
+  id        String   @id @default(cuid())
+  agencyId  String
+  day       Int
+  name      String
+  subject   String
+  body      String   @db.Text
+  channel   Channel  @default(EMAIL)
+  isActive  Boolean  @default(true)
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  agency   Agency            @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+  messages FollowUpMessage[]
+
+  @@unique([agencyId, day])
+  @@index([agencyId, isActive])
+}
+
+model FollowUpSequence {
+  id         String         @id @default(cuid())
+  agencyId   String
+  leadId     String         @unique
+  status     FollowUpStatus @default(ACTIVE)
+  startedAt  DateTime       @default(now())
+  stoppedAt  DateTime?
+  stopReason String?
+  createdAt  DateTime       @default(now())
+  updatedAt  DateTime       @updatedAt
+
+  agency   Agency            @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+  lead     Lead              @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  messages FollowUpMessage[]
+
+  @@index([agencyId, status])
+}
+
+model FollowUpMessage {
+  id           String    @id @default(cuid())
+  sequenceId   String
+  stepId       String?
+  day          Int
+  scheduledFor DateTime
+  sentAt       DateTime?
+  status       String    @default("PENDING")
+  subject      String
+  body         String    @db.Text
+  channel      Channel   @default(EMAIL)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  sequence FollowUpSequence @relation(fields: [sequenceId], references: [id], onDelete: Cascade)
+  step     FollowUpStep?    @relation(fields: [stepId], references: [id], onDelete: SetNull)
+
+  @@unique([sequenceId, day])
+  @@index([scheduledFor, status])
+}
+
+model EmailNotification {
+  id         String      @id @default(cuid())
+  agencyId   String
+  leadId     String?
+  viewingId  String?
+  toEmail    String
+  subject    String
+  body       String      @db.Text
+  status     EmailStatus @default(QUEUED)
+  provider   String      @default("mock")
+  providerId String?
+  error      String?     @db.Text
+  sentAt     DateTime?
+  createdAt  DateTime    @default(now())
+  updatedAt  DateTime    @updatedAt
+
+  agency  Agency   @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+  lead    Lead?    @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  viewing Viewing? @relation(fields: [viewingId], references: [id], onDelete: SetNull)
+
+  @@index([agencyId, status])
+  @@index([agencyId, createdAt])
+}
+
+// ── Knowledge ────────────────────────────────────────────────────────────────
+
+model KnowledgeSource {
+  id          String          @id @default(cuid())
+  agencyId    String
+  title       String
+  type        String          @default("FAQ")
+  description String?         @db.Text
+  status      KnowledgeStatus @default(DRAFT)
+  createdById String?
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  agency    Agency              @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+  createdBy User?               @relation("KnowledgeSourceCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  documents KnowledgeDocument[]
+
+  @@index([agencyId, status])
+}
+
+model KnowledgeDocument {
+  id           String          @id @default(cuid())
+  sourceId     String
+  title        String
+  content      String          @db.Text
+  status       KnowledgeStatus @default(DRAFT)
+  approvedById String?
+  approvedAt   DateTime?
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+
+  source     KnowledgeSource  @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+  approvedBy User?            @relation("KnowledgeApprovedBy", fields: [approvedById], references: [id], onDelete: SetNull)
+  chunks     KnowledgeChunk[]
+
+  @@index([sourceId, status])
+}
+
+model KnowledgeChunk {
+  id         String   @id @default(cuid())
+  documentId String
+  content    String   @db.Text
+  tokens     Int?
+  createdAt  DateTime @default(now())
+
+  document KnowledgeDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  @@index([documentId])
+}
+
+// ── Operations ───────────────────────────────────────────────────────────────
+
+model Notification {
+  id        String           @id @default(cuid())
+  agencyId  String
+  userId    String?
+  leadId    String?
+  type      NotificationType
+  title     String
+  body      String           @db.Text
+  isRead    Boolean          @default(false)
+  readAt    DateTime?
+  metadata  Json?
+  createdAt DateTime         @default(now())
+
+  agency Agency @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+  user   User?  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lead   Lead?  @relation(fields: [leadId], references: [id], onDelete: SetNull)
+
+  @@index([userId, isRead, createdAt])
+  @@index([agencyId, createdAt])
+}
+
+model SupportTicket {
+  id             String   @id @default(cuid())
+  agencyId       String
+  leadId         String?
+  conversationId String?
+  subject        String
+  description    String   @db.Text
+  status         String   @default("OPEN")
+  priority       String   @default("NORMAL")
+  assignedToId   String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  agency       Agency          @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+  lead         Lead?           @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  conversation AiConversation? @relation(fields: [conversationId], references: [id], onDelete: SetNull)
+  assignedTo   User?           @relation("TicketAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
+
+  @@index([agencyId, status])
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  agencyId  String?
+  actorId   String?
+  action    String
+  entity    String
+  entityId  String?
+  before    Json?
+  after     Json?
+  ip        String?
+  userAgent String?
+  createdAt DateTime @default(now())
+
+  agency Agency? @relation(fields: [agencyId], references: [id], onDelete: SetNull)
+  actor  User?   @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([agencyId, createdAt])
+  @@index([entity, entityId])
+}
+
+model SystemSetting {
+  key       String   @id
+  value     Json
+  updatedAt DateTime @updatedAt
+}
+
+// ── Marketplace: owner requests and saved searches ───────────────────────────
+
+model OwnerRequest {
+  id                 String        @id @default(cuid())
+  reference          String        @unique
+  name               String
+  email              String
+  phone              String?
+  kind               String        @default("SELL")
+  propertyType       PropertyType?
+  community          String
+  bedrooms           Int?
+  expectedPriceMinor BigInt?
+  notes              String?       @db.Text
+  status             String        @default("NEW")
+  agencyId           String?
+  assignedToId       String?
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
+
+  agency     Agency? @relation(fields: [agencyId], references: [id], onDelete: SetNull)
+  assignedTo User?   @relation("OwnerRequestAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
+
+  @@index([agencyId, status])
+  @@index([community])
+  @@index([status, createdAt])
+}
+
+model SavedSearch {
+  id            String           @id @default(cuid())
+  token         String           @unique
+  email         String
+  name          String?
+  purpose       PropertyPurpose?
+  filters       Json
+  alertsEnabled Boolean          @default(true)
+  createdAt     DateTime         @default(now())
+  lastAlertAt   DateTime?
+
+  @@index([email])
+}
