@@ -3,13 +3,14 @@ import {
   Controller,
   Get,
   HttpCode,
+  Param,
   Post,
   Res,
   UnauthorizedException,
 } from '@nestjs/common';
 import type { Response } from 'express';
 import { AuthService } from './auth.service';
-import { LoginDto, RegisterAgencyDto } from './auth.dto';
+import { AcceptInvitationDto, LoginDto, RegisterAgencyDto } from './auth.dto';
 import { Public } from '../../common/auth/public.decorator';
 import { CurrentUser } from '../../common/auth/current-user.decorator';
 import type { AuthUser } from '../../common/auth/auth-user.interface';
@@ -44,6 +45,25 @@ export class AuthController {
   @Post('register')
   async register(@Body() dto: RegisterAgencyDto, @Res({ passthrough: true }) res: Response) {
     const session = await this.auth.register(dto);
+    setSessionCookie(res, session.token);
+    return { user: session.user, agency: session.agency };
+  }
+
+  @Public()
+  @Get('invitations/:token')
+  async invitation(@Param('token') token: string) {
+    return this.auth.invitation(token);
+  }
+
+  @Public()
+  @Post('invitations/:token/accept')
+  @HttpCode(200)
+  async acceptInvitation(
+    @Param('token') token: string,
+    @Body() dto: AcceptInvitationDto,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const session = await this.auth.acceptInvitation(token, dto);
     setSessionCookie(res, session.token);
     return { user: session.user, agency: session.agency };
   }

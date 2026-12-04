@@ -1,14 +1,16 @@
 import {
+  BadRequestException,
   ConflictException,
   ForbiddenException,
   Injectable,
+  NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { DEFAULT_FOLLOW_UP_STEPS, slugify, type Role } from '@propflow/shared';
 import * as bcrypt from 'bcryptjs';
-import { RegisterAgencyDto } from './auth.dto';
+import { AcceptInvitationDto, RegisterAgencyDto } from './auth.dto';
 import type { AuthUser } from '../../common/auth/auth-user.interface';
 
 @Injectable()
@@ -182,6 +184,110 @@ export class AuthService {
           entity: 'Agency',
           entityId: agency.id,
           after: { name: agency.name, status: agency.status },
+        },
+      });
+
+      return created;
+    });
+
+    return this.buildSession(user.id);
+  }
+
+  async invitation(tokenValue: string) {
+    const invitation = await this.prisma.invitation.findUnique({
+      where: { token: tokenValue },
+      include: {
+        agency: {
+          select: { name: true, slug: true, status: true, brandColor: true, logoUrl: true },
+        },
+        invitedBy: { select: { name: true } },
+      },
+    });
+    if (!invitation) {
+      throw new NotFoundException('This invitation link is not valid.');
+    }
+
+    const expired =
+      invitation.status === 'PENDING' && invitation.expiresAt.getTime() < Date.now();
+    const agencyInactive =
+      invitation.agency.status === 'SUSPENDED' || invitation.agency.status === 'REJECTED';
+
+    return {
+      email: invitation.email,
+      role: invitation.role,
+      status: expired ? 'EXPIRED' : invitation.status,
+      expiresAt: invitation.expiresAt,
+      agency: invitation.agency,
+      invitedBy: invitation.invitedBy.name,
+      canAccept:
+        invitation.status === 'PENDING' && !expired && !agencyInactive,
+    };
+  }
+
+  async acceptInvitation(tokenValue: string, dto: AcceptInvitationDto) {
+    const invitation = await this.prisma.invitation.findUnique({
+      where: { token: tokenValue },
+      include: { agency: { select: { name: true, status: true } } },
+    });
+    if (!invitation) {
+      throw new NotFoundException('This invitation link is not valid.');
+    }
+    if (invitation.status !== 'PENDING') {
+      throw new ConflictException('This invitation has already been used.');
+    }
+    if (invitation.expiresAt.getTime() < Date.now()) {
+      throw new BadRequestException(
+        'This invitation has expired. Ask your agency owner to send a new one.',
+      );
+    }
+    if (
+      invitation.agency.status === 'SUSPENDED' ||
+      invitation.agency.status === 'REJECTED'
+    ) {
+      throw new ForbiddenException('This agency account is not active.');
+    }
+
+    const existing = await this.prisma.user.findUnique({
+      where: { email: invitation.email },
+    });
+    if (existing) {
+      throw new ConflictException(
+        'An account with this email already exists. Sign in to your account instead.',
+      );
+    }
+
+    const passwordHash = await bcrypt.hash(dto.password, 12);
+    const user = await this.prisma.$transaction(async (tx) => {
+      const created = await tx.user.create({
+        data: {
+          email: invitation.email,
+          name: dto.name.trim(),
+          phone: dto.phone,
+          passwordHash,
+        },
+      });
+
+      await tx.agencyMember.create({
+        data: {
+          agencyId: invitation.agencyId,
+          userId: created.id,
+          role: invitation.role,
+        },
+      });
+
+      await tx.invitation.update({
+        where: { id: invitation.id },
+        data: { status: 'ACCEPTED', acceptedAt: new Date() },
+      });
+
+      await tx.auditLog.create({
+        data: {
+          agencyId: invitation.agencyId,
+          actorId: created.id,
+          action: 'team.invitation_accepted',
+          entity: 'Invitation',
+          entityId: invitation.id,
+          after: { email: invitation.email, role: invitation.role },
         },
       });
 

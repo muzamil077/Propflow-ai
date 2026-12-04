@@ -10,6 +10,8 @@ import { Roles } from '../../common/auth/roles.decorator';
 import { CurrentUser } from '../../common/auth/current-user.decorator';
 import type { AuthUser } from '../../common/auth/auth-user.interface';
 import { requireAgency } from '../../common/auth/auth-user.interface';
+import { PublicModule } from '../public/public.module';
+import { SavedSearchAlertsService } from '../public/saved-search-alerts.service';
 
 export const DEMO_ACCOUNTS = [
   {
@@ -54,6 +56,7 @@ export class DemoService {
   constructor(
     private readonly followUps: FollowUpsService,
     private readonly scheduling: SchedulingService,
+    private readonly savedSearchAlerts: SavedSearchAlertsService,
   ) {}
 
   accounts() {
@@ -75,6 +78,17 @@ export class DemoService {
       message: 'Due follow-ups and viewing reminders have been processed.',
     };
   }
+
+  async runSearchAlerts() {
+    const result = await this.savedSearchAlerts.run();
+    return {
+      ...result,
+      message:
+        result.alertsSent > 0
+          ? `${result.alertsSent} saved-search alert${result.alertsSent === 1 ? '' : 's'} sent.`
+          : 'No saved searches have new matching listings right now.',
+    };
+  }
 }
 
 @Controller('demo')
@@ -92,10 +106,16 @@ export class DemoController {
   async runAutomation(@CurrentUser() user: AuthUser) {
     return this.demo.runAutomation(user);
   }
+
+  @Post('run-search-alerts')
+  @Roles('PLATFORM_ADMIN')
+  async runSearchAlerts() {
+    return this.demo.runSearchAlerts();
+  }
 }
 
 @Module({
-  imports: [FollowUpsModule, SchedulingModule],
+  imports: [FollowUpsModule, SchedulingModule, PublicModule],
   providers: [DemoService],
   controllers: [DemoController],
 })

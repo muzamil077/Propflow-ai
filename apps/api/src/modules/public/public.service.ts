@@ -37,6 +37,7 @@ export class PublicService {
   ) {}
 
   async agencies() {
+    const visibility = this.publicVisibilityWhere();
     const agencies = await this.prisma.agency.findMany({
       where: { status: 'APPROVED' },
       orderBy: { name: 'asc' },
@@ -51,7 +52,12 @@ export class PublicService {
         areasServed: true,
         phone: true,
         email: true,
-        _count: { select: { properties: true, members: true } },
+        _count: {
+          select: {
+            properties: { where: visibility },
+            members: { where: { isActive: true } },
+          },
+        },
       },
     });
     return agencies.map((agency) => ({
@@ -356,7 +362,7 @@ export class PublicService {
             bio: true,
             verifiedAgent: true,
             avgResponseMinutes: true,
-            _count: { select: { assignedLeads: true, viewings: true } },
+            _count: { select: { viewings: true } },
           },
         },
         agency: {
@@ -367,7 +373,16 @@ export class PublicService {
             brandColor: true,
             city: true,
             areasServed: true,
-            _count: { select: { properties: true } },
+            _count: {
+              select: {
+                properties: {
+                  where: {
+                    status: { in: ['AVAILABLE', 'RESERVED'] },
+                    lastConfirmedAt: { gte: visibilityCutoff() },
+                  },
+                },
+              },
+            },
           },
         },
       },
@@ -418,7 +433,6 @@ export class PublicService {
         verified: membership.user.verifiedAgent,
         avgResponseMinutes: membership.user.avgResponseMinutes,
         stats: {
-          activeLeads: membership.user._count.assignedLeads,
           viewings: membership.user._count.viewings,
         },
         agency: {
@@ -455,7 +469,7 @@ export class PublicService {
             bio: true,
             verifiedAgent: true,
             avgResponseMinutes: true,
-            _count: { select: { assignedLeads: true, viewings: true } },
+            _count: { select: { viewings: true } },
           },
         },
         agency: {
@@ -509,7 +523,6 @@ export class PublicService {
       verified: membership.user.verifiedAgent,
       avgResponseMinutes: membership.user.avgResponseMinutes,
       stats: {
-        activeLeads: membership.user._count.assignedLeads,
         viewings: membership.user._count.viewings,
       },
       agency: membership.agency,
@@ -708,10 +721,22 @@ export class PublicService {
     };
   }
 
+  async setSavedSearchAlerts(tokenValue: string, alertsEnabled: boolean) {
+    const saved = await this.prisma.savedSearch.findUnique({ where: { token: tokenValue } });
+    if (!saved) throw new NotFoundException('Saved search not found.');
+    const updated = await this.prisma.savedSearch.update({
+      where: { id: saved.id },
+      data: { alertsEnabled },
+    });
+    return { ok: true, alertsEnabled: updated.alertsEnabled };
+  }
+
   private publicVisibilityWhere(): Prisma.PropertyWhereInput {
     return {
       status: { in: ['AVAILABLE', 'RESERVED'] },
       lastConfirmedAt: { gte: visibilityCutoff() },
+      // Only approved agencies may appear on the public marketplace.
+      agency: { status: 'APPROVED' },
     };
   }
 

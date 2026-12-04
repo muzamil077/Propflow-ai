@@ -1,12 +1,13 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { CheckCircle2, Send, ShieldCheck } from 'lucide-react';
 import { PROPERTY_TYPES, PROPERTY_TYPE_LABELS, type PropertyType } from '@propflow/shared';
 import { useI18n } from '@/components/language';
 import { ErrorNote, Spinner } from '@/components/ui';
-import type { OwnerRequestResponse } from '@/lib/types';
+import { api } from '@/lib/api';
+import type { AgencySummary, OwnerRequestResponse } from '@/lib/types';
 
 const COMMUNITIES = [
   'Dubai Marina',
@@ -34,11 +35,27 @@ export function OwnerRequestForm() {
     bedrooms: '',
     expectedPriceAed: '',
     notes: '',
+    agencySlug: '',
     consentContact: false,
   });
+  const [agencies, setAgencies] = useState<AgencySummary[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<OwnerRequestResponse | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    api<AgencySummary[]>('/public/agencies')
+      .then((response) => {
+        if (active) setAgencies(response);
+      })
+      .catch(() => {
+        // Routing still works without the optional agency picker.
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   if (result) {
     return (
@@ -82,6 +99,7 @@ export function OwnerRequestForm() {
                 bedrooms: '',
                 expectedPriceAed: '',
                 notes: '',
+                agencySlug: '',
                 consentContact: false,
               });
             }}
@@ -117,6 +135,7 @@ export function OwnerRequestForm() {
             ? Number(form.expectedPriceAed)
             : undefined,
           notes: form.notes.trim() || undefined,
+          agencySlug: form.agencySlug || undefined,
           consentContact: form.consentContact,
         }),
       });
@@ -279,6 +298,30 @@ export function OwnerRequestForm() {
             placeholder="2500000"
           />
         </div>
+      </div>
+
+      <div className="mt-3">
+        <label className="label" htmlFor="owner-agency">
+          {t['ownerPage.agency']}{' '}
+          <span className="font-normal">({t['ownerPage.optional']})</span>
+        </label>
+        <select
+          id="owner-agency"
+          value={form.agencySlug}
+          onChange={(event) => setForm({ ...form, agencySlug: event.target.value })}
+          className="select"
+        >
+          <option value="">{t['ownerPage.agencyAuto']}</option>
+          {agencies.map((agency) => (
+            <option key={agency.slug} value={agency.slug}>
+              {agency.name}
+              {agency.city ? ` · ${agency.city}` : ''}
+            </option>
+          ))}
+        </select>
+        <p className="mt-1.5 text-[0.62rem] leading-5 text-ink-muted">
+          {t['ownerPage.agencyHint']}
+        </p>
       </div>
 
       <div className="mt-3">

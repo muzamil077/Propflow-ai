@@ -9,6 +9,20 @@ export class LoginDto {
   password!: string;
 }
 
+export class AcceptInvitationDto {
+  @IsString()
+  @MinLength(2)
+  name!: string;
+
+  @IsString()
+  @MinLength(8)
+  password!: string;
+
+  @IsOptional()
+  @IsString()
+  phone?: string;
+}
+
 export class RegisterAgencyDto {
   @IsString()
   @MinLength(2)

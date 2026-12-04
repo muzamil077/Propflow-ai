@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Post, Query } from '@nestjs/common';
 import { PublicService } from './public.service';
 import {
   InquiryDto,
@@ -7,6 +7,7 @@ import {
   PublicPropertyQueryDto,
   PublicRescheduleDto,
   PublicSearchQueryDto,
+  SavedSearchAlertsDto,
   SavedSearchDto,
 } from './public.dto';
 import { Public } from '../../common/auth/public.decorator';
@@ -54,6 +55,14 @@ export class PublicController {
   @Get('saved-searches/:token')
   async getSavedSearch(@Param('token') token: string) {
     return this.publicService.savedSearch(token);
+  }
+
+  @Patch('saved-searches/:token')
+  async updateSavedSearch(
+    @Param('token') token: string,
+    @Body() dto: SavedSearchAlertsDto,
+  ) {
+    return this.publicService.setSavedSearchAlerts(token, dto.alertsEnabled);
   }
 
   @Get('agencies')

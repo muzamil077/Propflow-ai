@@ -253,6 +253,10 @@ const en = {
   'ownerPage.sell': 'Sell my property',
   'ownerPage.rentOut': 'Rent out my property',
   'ownerPage.type': 'Property type',
+  'ownerPage.agency': 'Preferred agency',
+  'ownerPage.agencyAuto': 'Let PropFlow route to the best-matched verified agency',
+  'ownerPage.agencyHint':
+    'Prefer a specific team? Choose a verified agency — nothing is published without their review and your approval.',
   'ownerPage.community': 'Community / area',
   'ownerPage.beds': 'Bedrooms',
   'ownerPage.price': 'Expected price (AED)',
@@ -533,6 +537,10 @@ const ur: Dictionary = {
   'ownerPage.sell': 'اپنی جائیداد بیچنا',
   'ownerPage.rentOut': 'اپنی جائیداد کرائے پر دینا',
   'ownerPage.type': 'جائیداد کی قسم',
+  'ownerPage.agency': 'پسندیدہ ایجنسی',
+  'ownerPage.agencyAuto': 'PropFlow کو بہترین موزوں تصدیق شدہ ایجنسی منتخب کرنے دیں',
+  'ownerPage.agencyHint':
+    'کوئی خاص ٹیم پسند ہے؟ تصدیق شدہ ایجنسی منتخب کریں — ان کے جائزے اور آپ کی منظوری کے بغیر کچھ شائع نہیں ہوتا۔',
   'ownerPage.community': 'کمیونٹی / علاقہ',
   'ownerPage.beds': 'بیڈروم',
   'ownerPage.price': 'متوقع قیمت (AED)',

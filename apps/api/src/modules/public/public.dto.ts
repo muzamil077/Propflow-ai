@@ -264,6 +264,11 @@ export class OwnerRequestDto {
   consentContact!: boolean;
 }
 
+export class SavedSearchAlertsDto {
+  @IsBoolean()
+  alertsEnabled!: boolean;
+}
+
 export class SavedSearchDto {
   @IsEmail()
   email!: string;

@@ -99,6 +99,13 @@ export default async function ForAgenciesPage() {
               </Link>
             </div>
 
+            <p className="mt-4 text-[0.76rem] text-ink-muted">
+              New agency?{' '}
+              <Link href="/register" className="font-semibold text-brand-dark hover:underline">
+                Create your account <ArrowRight size={12} className="inline align-[-1px]" />
+              </Link>
+            </p>
+
             <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3 text-xs text-ink-muted">
               <span className="flex items-center gap-1.5">
                 <Check size={13} className="text-brand" /> No credit card
@@ -550,7 +557,10 @@ export default async function ForAgenciesPage() {
                 </Link>
               </div>
               <p className="mt-4 text-[0.68rem] text-ink-muted">
-                Password for all accounts: <strong>Demo1234!</strong>
+                Password for all accounts: <strong>Demo1234!</strong> · New agency?{' '}
+                <Link href="/register" className="font-semibold text-brand-dark hover:underline">
+                  Create an account
+                </Link>
               </p>
             </div>
           </div>

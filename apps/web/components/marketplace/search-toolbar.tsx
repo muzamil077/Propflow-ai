@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Bell, Check, List, Mail, Map, X } from 'lucide-react';
 import { api } from '@/lib/api';
@@ -162,7 +163,13 @@ function SaveSearchDialog({
             <p className="mt-2 text-[0.7rem] leading-5 text-ink-muted">
               Alerts go to {saved.email}. Every email includes a one-click unsubscribe link.
             </p>
-            <button type="button" onClick={onClose} className="btn btn-primary btn-sm mt-4 w-full">
+            <Link
+              href={`/saved-searches/${saved.token}`}
+              className="btn btn-secondary btn-sm mt-4 w-full"
+            >
+              Manage this search
+            </Link>
+            <button type="button" onClick={onClose} className="btn btn-primary btn-sm mt-2 w-full">
               {t['common.close']}
             </button>
           </div>

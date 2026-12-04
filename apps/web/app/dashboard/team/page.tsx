@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import {
   Check,
   Clock3,
+  Copy,
   Crown,
   Mail,
   MailPlus,
@@ -46,6 +47,7 @@ export default function TeamPage() {
   const [invite, setInvite] = useState({ email: '', role: 'AGENT', title: '' });
   const [sending, setSending] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
 
   const isOwner = user.role === 'AGENCY_OWNER';
   const canManage = isOwner || user.role === 'MANAGER';
@@ -95,6 +97,21 @@ export default function TeamPage() {
       setFormError(caught instanceof Error ? caught.message : 'The invitation could not be sent.');
     } finally {
       setSending(false);
+    }
+  }
+
+  async function copyInviteLink(invitation: Invitation) {
+    setError(null);
+    setNotice(null);
+    try {
+      await navigator.clipboard.writeText(`${window.location.origin}/invite/${invitation.token}`);
+      setCopiedId(invitation.id);
+      setNotice(`Invite link for ${invitation.email} copied to the clipboard.`);
+      window.setTimeout(() => {
+        setCopiedId((current) => (current === invitation.id ? null : current));
+      }, 2200);
+    } catch {
+      setError('Could not copy the link. Open Settings → Email log to find the invite URL.');
     }
   }
 
@@ -298,6 +315,19 @@ export default function TeamPage() {
                       {timeAgo(invitation.createdAt)} · expires {formatDate(invitation.expiresAt)}
                     </p>
                   </div>
+                  <button
+                    type="button"
+                    onClick={() => void copyInviteLink(invitation)}
+                    className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-line text-ink-muted transition-colors hover:bg-cream hover:text-ink"
+                    aria-label={`Copy invite link for ${invitation.email}`}
+                    title="Copy invite link"
+                  >
+                    {copiedId === invitation.id ? (
+                      <Check size={13} className="text-brand-dark" />
+                    ) : (
+                      <Copy size={13} />
+                    )}
+                  </button>
                   <span className="badge bg-amber-50 text-amber-800">pending</span>
                 </div>
               ))}
@@ -305,8 +335,8 @@ export default function TeamPage() {
           )}
           <div className="border-t border-line/70 px-4 py-3">
             <p className="text-[0.64rem] leading-5 text-ink-muted">
-              Demo tip: invitations are emailed to the mock provider. Copy the invite link from
-              Settings → Email log to accept as the new member.
+              Demo tip: invitations are emailed to the mock provider. Use the copy button above to
+              open the join link and accept as the new member.
             </p>
           </div>
         </SectionCard>

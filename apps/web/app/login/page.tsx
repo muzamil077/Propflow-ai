@@ -360,6 +360,13 @@ export default function LoginPage() {
               </button>
             </form>
 
+            <p className="mt-4 text-center text-[0.72rem] text-ink-muted">
+              New agency?{' '}
+              <Link href="/register" className="font-semibold text-brand-dark hover:underline">
+                Create an account
+              </Link>
+            </p>
+
             <div className="mt-4 flex items-start gap-2 rounded-xl bg-sand/70 px-3.5 py-3">
               <ShieldCheck size={14} className="mt-0.5 shrink-0 text-brand-dark" />
               <p className="text-[0.66rem] leading-5 text-ink-muted">

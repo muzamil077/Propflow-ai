@@ -141,7 +141,7 @@ export interface PublicAgent {
   bio?: string | null;
   verified: boolean;
   avgResponseMinutes?: number | null;
-  stats: { activeLeads: number; viewings: number };
+  stats: { viewings: number };
   agency: {
     id: string;
     name: string;
