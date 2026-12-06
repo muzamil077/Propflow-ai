@@ -1,8 +1,8 @@
 # PropFlow AI
 
-A working Dubai real-estate demo: a Bayut-style marketplace on the front, an AI lead desk for agencies underneath, and a platform admin console on top.
+A working Dubai real-estate platform: a Bayut-style marketplace on the front, an AI lead desk for agencies underneath, and a platform admin console on top.
 
-The AI is **deterministic and grounded**. It can search real listings, check availability, book viewings and score leads, but it never invents prices, never negotiates, never confirms a deal and never mentions a hidden or stale home. Fictional seeded data — not a production brokerage.
+The AI is **deterministic and grounded**. It can search real listings, check availability, book viewings and score leads, but it never invents prices, never negotiates, never confirms a deal and never mentions a hidden or stale home. The seeded marketplace data is fictional — not a production brokerage.
 
 ---
 
@@ -86,23 +86,30 @@ Copy the root `.env.example` to `apps/api/.env` and set the database URLs and se
 cp .env.example apps/api/.env
 ```
 
-For a local Prisma Postgres instance:
+The template uses Neon placeholders by default. For a local Prisma Postgres instance, run:
 
 ```bash
 cd apps/api
 npx prisma dev
 ```
 
-Keep that process running. It prints the local connection details; the checked-in local values use `127.0.0.1:51214` for the app and the shadow database on the adjacent port. Any normal Postgres instance works too — only `DATABASE_URL` and `DIRECT_URL` change.
+Keep that process running, then uncomment the local `DATABASE_URL` and `DIRECT_URL` lines in `apps/api/.env`. The example uses `127.0.0.1:51214` for the app and the shadow database on the adjacent port. Any normal Postgres instance works too — only `DATABASE_URL` and `DIRECT_URL` change.
 
-### 3. Create the schema and seed demo data
+### 3. Create the schema and platform admin
 
 ```bash
 npm run db:deploy
-npm run db:seed
 ```
 
-`db:seed` resets the database first, so it is safe to run whenever you want the demo back to its original state.
+Set `ADMIN_EMAIL`, `ADMIN_PASSWORD` and optionally `ADMIN_NAME` in `apps/api/.env`. On startup the API creates the platform admin when that email does not exist, and promotes the account if it does. The password is only used when the account is created.
+
+To load the fictional marketplace and demo users into a **local** database only:
+
+```bash
+npm run db:seed:demo
+```
+
+`db:seed:demo` resets the target database and prints a randomly generated demo password. `npm run db:seed` is safe by default and does nothing. Never run the demo seed against production or Neon.
 
 ### 4. Run
 
@@ -120,46 +127,50 @@ The web app proxies `/api/*` to the API, so the browser only talks to port 3001.
 
 ---
 
-## Demo accounts
+## Accounts and access
 
-Password for every seeded account: **`Demo1234!`**
+PropFlow does not ship shared demo logins. All accounts are real:
 
-| Email | Role | Agency | Purpose |
-| --- | --- | --- | --- |
-| `admin@propflow.ai` | Platform admin | PropFlow | Approve agencies, tickets, audit |
-| `owner@marinaandco.ae` | Agency owner | Marina & Co. | Full agency, team and billing view |
-| `manager@marinaandco.ae` | Manager | Marina & Co. | Pipeline, settings, analytics |
-| `sarah@marinaandco.ae` | Agent | Marina & Co. | Own leads and viewings only |
-| `owner@palmgate.ae` | Agency owner | Palm Gate | Proves agency isolation |
-| `owner@jvchomes.ae` | Agency owner | JVC Homes | Pending agency — private dashboard only |
+| Account | How it is created | Access |
+| --- | --- | --- |
+| Platform admin | `ADMIN_EMAIL` + `ADMIN_PASSWORD` on API startup | Agency approvals, users, tickets, platform audit |
+| Agency owner | Public `/register` | New `PENDING` agency with a 14-day trial and the full agency workspace |
+| Manager / agent | Invitation from an owner or manager | Agency workspace, scoped by role |
 
-JVC Homes is intentionally **pending**. It can sign in and prepare its workspace, but none of its listings appear in public search until an admin approves the agency.
+- The bootstrapped platform admin can change its password from **Admin console → Account**. Agency users can change theirs from **Dashboard → Settings → Account**.
+- Registration creates a `PENDING` agency. Its listings stay private until a platform admin approves it.
+- Invitations are single-use and expire after seven days.
+- The seeded marketplace agencies are unmanaged: they keep their listings, but no demo user can sign in to them.
+
+JVC Homes is intentionally **pending**. It keeps its listings, but none appear in public search until an admin approves the agency.
 
 ---
 
-## Seeded demo state
+## Seeded marketplace state
 
-- 3 agencies, 10 users, 17 properties
+- 3 agencies, 17 properties and 25 leads
 - **14 listings publicly live** while JVC Homes is pending: Marina & Co. 9, Palm Gate 5
 - Approving JVC Homes in the admin console publishes its 2 listings, taking the marketplace to **16 live**
-- 23 leads, 14 AI conversations, 10 viewings, 3 owner requests and 1 saved search
+- 16 AI conversations, 3 owner requests and 1 saved search
 - Marina Gate is 50 days unconfirmed and hidden by policy
 - Downtown Views is 40 days unconfirmed and visible with a “not recently confirmed” label
 - The JLT furnished 1-bed is `RESERVED` and still visible, but the AI will not present it as available
 - All seeded imagery is local under `apps/web/public/images/`
 
+The agencies are unmanaged after demo-user removal, so their team sizes and public agent directory are empty until real accounts are linked. The listings, leads and conversations remain intact.
+
 ---
 
-## Demo script (about 10 minutes)
+## Product walkthrough
 
 1. **Marketplace** — search “Dubai Marina”, filter to 2 beds, switch list/map, sort by price. Save the search with your email and open the manage link from the success dialog.
 2. **AI buyer chat** — open a property and ask “Is this still available?” and “What is the lowest price you can do?”. The AI cites the listing and dated confirmation, refuses to negotiate, and offers real viewing slots.
-3. **Takeover** — sign in as Sarah, open the lead created by the chat, click **Take over**. The AI pauses and the agent replies. Release it to hand control back.
-4. **Owner request** — open `/list-your-property`, choose a preferred agency, submit. The request is routed to the dashboard; no public listing is created.
-5. **Dashboard properties** — confirm a listing, inspect the verification column, toggle a featured placement as an eligible plan, and import a small CSV.
-6. **Invitations** — sign in as the Marina owner, go to **Team → Invite member**, copy the invite link and open it in a private window. Create the member account; the new agent lands in the Marina workspace only.
-7. **Admin approval** — sign in as the admin, open **Agencies → JVC Homes → Approve**, then return to the marketplace. Its two JVC listings now appear and the live count becomes 16.
-8. **Saved-search alerts** — new matches are emailed by a five-minute cron. For an instant demo, sign in as the admin and call `POST /api/demo/run-search-alerts`; the message is captured in the mock outbox and can be managed from `/saved-searches/[token]`.
+3. **Create an agency** — open `/register` and create an owner account. The agency starts `PENDING` with a 14-day trial, and its listings stay private until approval.
+4. **Invite your team** — as the owner, go to **Team → Invite member**, copy the invite link and open it in a private window. Create the member account; the new agent lands in the same agency workspace only.
+5. **Owner request** — open `/list-your-property`, choose a preferred agency, submit. The request is routed to the dashboard; no public listing is created.
+6. **Dashboard properties** — confirm a listing, inspect the verification column, toggle a featured placement as an eligible plan, and import a small CSV.
+7. **Admin approval** — sign in with the `ADMIN_EMAIL` / `ADMIN_PASSWORD` account, open **Agencies → JVC Homes → Approve**, then return to the marketplace. Its two JVC listings now appear and the live count becomes 16.
+8. **Saved-search alerts** — new matches are emailed by a five-minute cron. For an instant run, sign in as the platform admin and call `POST /api/demo/run-search-alerts`; the message is captured in the mock outbox and can be managed from `/saved-searches/[token]`.
 
 ---
 
@@ -206,7 +217,7 @@ Featured placement is only available to `PROFESSIONAL` and `ENTERPRISE` agencies
 - `SavedSearch` stores the email, optional name, purpose, filters and an alert token.
 - A Nest cron runs every five minutes, finds listings published since the search's `lastAlertAt` (or creation time), applies the same public visibility rules and sends one digest per search.
 - Every email links to `/saved-searches/[token]`, where alerts can be turned off or back on.
-- The admin demo endpoint `POST /api/demo/run-search-alerts` runs the same job immediately.
+- The admin endpoint `POST /api/demo/run-search-alerts` runs the same job immediately.
 - With `RESEND_API_KEY` empty, emails stay in the mock outbox and are visible in **Settings → Email log**. With a key, Resend is used.
 
 ---
@@ -232,8 +243,9 @@ Featured placement is only available to `PROFESSIONAL` and `ENTERPRISE` agencies
 | `npm test` | Jest policy tests |
 | `npm run db:deploy` | Apply committed migrations |
 | `npm run db:migrate` | Create a new migration in development |
-| `npm run db:seed` | Reset and reseed demo data |
-| `npm run db:reset` | Drop, migrate and reseed |
+| `npm run db:seed` | Safety no-op; demo seeding is opt-in |
+| `npm run db:seed:demo` | Reset and reseed local demo data (local/staging only) |
+| `npm run db:reset` | Drop and migrate without demo data |
 | `npm run db:studio` | Open Prisma Studio |
 
 ---
@@ -250,12 +262,13 @@ When you are ready to move off the local database:
    DIRECT_URL="postgresql://user:password@ep-xxx.region.aws.neon.tech/propflow?sslmode=require"
    ```
 
-3. Apply the schema and optionally seed:
+3. Apply the schema and configure the platform admin:
 
    ```bash
    npm run db:deploy
-   npm run db:seed        # demo data only
    ```
+
+   Set `ADMIN_EMAIL` and `ADMIN_PASSWORD` on the API service. The admin is created on startup. Do **not** run `db:seed:demo` against Neon.
 
 4. Set the deployment URLs:
 
@@ -263,6 +276,8 @@ When you are ready to move off the local database:
    # API service
    WEB_URL=https://your-web-domain
    API_PORT=4000
+   ADMIN_EMAIL=you@your-domain.com
+   ADMIN_PASSWORD=a-long-random-password
 
    # Web service
    API_URL=https://your-api-domain
@@ -293,6 +308,9 @@ The browser calls the web origin's `/api/*` proxy. `API_URL` is server-side only
 | `WEB_URL` | API | Web origin for CORS, invite links, alerts and emails |
 | `JWT_SECRET` | API | Long random string; rotate before production |
 | `JWT_EXPIRES_IN` | API | Default `7d` |
+| `ADMIN_EMAIL` | API | Email for the bootstrapped platform admin |
+| `ADMIN_PASSWORD` | API | Used only when the admin account is first created; min 8 characters |
+| `ADMIN_NAME` | API | Optional display name, default `Platform Admin` |
 | `AI_PROVIDER` | API | `mock` by default |
 | `AI_MODEL` | API | `mock-propflow-v1` by default |
 | `RESEND_API_KEY` | API | Empty = mock outbox |
@@ -320,7 +338,7 @@ The Jest suite covers the 30/45-day verification policy, freshness labels, featu
 
 ## Troubleshooting
 
-**The marketplace says 0 listings.** Run `npm run db:seed`. If you have an existing database, make sure the latest migrations are applied with `npm run db:deploy`.
+**The marketplace says 0 listings.** Seed a local database with `npm run db:seed:demo`, or create an agency account and add listings through the dashboard. If you have an existing database, make sure the latest migrations are applied with `npm run db:deploy`.
 
 **JVC Homes has no public listings.** That is correct while it is `PENDING`. Approve it in **Admin → Agencies**.
 
@@ -336,6 +354,6 @@ The Jest suite covers the 30/45-day verification policy, freshness labels, featu
 
 ---
 
-## Demo disclaimer
+## Marketplace data disclaimer
 
-All agencies, agents, properties, prices, conversations and performance numbers are fictional and seeded for demonstration. The mock AI is deterministic for repeatable demos. Do not treat any listing or price as real market advice.
+The seeded agencies, agents, properties, prices and performance numbers are fictional and included for demonstration. The mock AI is deterministic for repeatable local runs. Do not treat any seeded listing or price as real market advice. Replace the seeded data with real agency listings before launch.

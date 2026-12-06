@@ -95,7 +95,7 @@ export default async function ForAgenciesPage() {
                 <MessageSquare size={17} /> Chat with the AI
               </Link>
               <Link href="/login" className="btn btn-secondary btn-lg">
-                Open the agent demo <ArrowRight size={16} />
+                Agency sign in <ArrowRight size={16} />
               </Link>
             </div>
 
@@ -136,7 +136,7 @@ export default async function ForAgenciesPage() {
                       </p>
                     </div>
                   </div>
-                  <span className="badge bg-white text-brand-dark shadow-sm">Live demo</span>
+                  <span className="badge bg-white text-brand-dark shadow-sm">Live example</span>
                 </div>
 
                 <div className="space-y-3 px-1.5 py-5">
@@ -436,7 +436,7 @@ export default async function ForAgenciesPage() {
               </h2>
             </div>
             <p className="max-w-sm text-[0.85rem] leading-6 text-ink-muted">
-              Guardrails are enforced in code and in the prompt. The demo is built to make them
+              Guardrails are enforced in code and in the prompt. The product is built to make them
               visible, not hide them.
             </p>
           </div>
@@ -464,7 +464,7 @@ export default async function ForAgenciesPage() {
         <div className="container-pf">
           <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
             <div>
-              <p className="eyebrow">Live in the demo</p>
+              <p className="eyebrow">On the marketplace</p>
               <h2 className="mt-3 text-3xl font-bold tracking-tight text-ink">
                 Two Dubai agencies. Real AI journeys.
               </h2>
@@ -538,29 +538,30 @@ export default async function ForAgenciesPage() {
             <div className="absolute -right-20 -top-20 h-64 w-64 rounded-full bg-brand/15 blur-3xl" />
             <div className="relative mx-auto max-w-2xl">
               <span className="badge bg-white text-brand-dark shadow-sm">
-                <Star size={11} /> Demo environment
+                <Star size={11} /> For Dubai agencies
               </span>
               <h2 className="mt-5 text-3xl font-bold tracking-tight text-ink sm:text-[2.7rem]">
-                See the whole journey in
-                <span className="display italic text-brand-dark"> under ten minutes.</span>
+                Put every lead on
+                <span className="display italic text-brand-dark"> autopilot.</span>
               </h2>
               <p className="mx-auto mt-4 max-w-xl text-[0.92rem] leading-7 text-ink-muted">
-                Chat with a seeded AI assistant, book a real viewing, take over as an agent, then
-                switch to the manager and admin views. Every account uses the same demo password.
+                Create your agency workspace, invite your team, and let the AI answer enquiries,
+                qualify buyers and book viewings against your live listings.
               </p>
               <div className="mt-7 flex flex-col justify-center gap-3 sm:flex-row">
-                <Link href="/login" className="btn btn-brand btn-lg">
-                  Choose a demo account <ArrowRight size={16} />
+                <Link href="/register" className="btn btn-brand btn-lg">
+                  Create an agency account <ArrowRight size={16} />
                 </Link>
-                <Link href="/agencies/marina-and-co" className="btn btn-secondary btn-lg">
-                  Start as a buyer
+                <Link href="/login" className="btn btn-secondary btn-lg">
+                  Sign in
                 </Link>
               </div>
               <p className="mt-4 text-[0.68rem] text-ink-muted">
-                Password for all accounts: <strong>Demo1234!</strong> · New agency?{' '}
-                <Link href="/register" className="font-semibold text-brand-dark hover:underline">
-                  Create an account
-                </Link>
+                Already have an account?{' '}
+                <Link href="/login" className="font-semibold text-brand-dark hover:underline">
+                  Sign in
+                </Link>{' '}
+                · Joining a team? Use your invitation link.
               </p>
             </div>
           </div>

@@ -305,7 +305,7 @@ export default async function PropertyPage({
                         ))}
                       </div>
                       <p className="mt-3 text-[0.64rem] text-ink-muted">
-                        Map is illustrative in this demo. Verify distances with the agency.
+                        Map is illustrative. Verify distances with the agency.
                       </p>
                     </div>
                     <div className="relative h-44 overflow-hidden rounded-xl border border-line bg-sand">

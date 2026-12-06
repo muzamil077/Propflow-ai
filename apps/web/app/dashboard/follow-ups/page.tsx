@@ -557,7 +557,8 @@ export default function FollowUpsPage() {
                 sequences
               </p>
               <p className="mt-1 text-[0.64rem] leading-5 text-ink-muted">
-                This demo uses a mock email provider. Messages are recorded in Settings → Email log
+                Email uses a mock provider until RESEND_API_KEY is set. Messages are recorded in
+                Settings → Email log
                 with full content and status.
               </p>
               <Link href="/dashboard/settings" className="btn btn-secondary btn-sm mt-3 w-full">

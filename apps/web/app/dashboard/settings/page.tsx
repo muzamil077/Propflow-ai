@@ -89,6 +89,14 @@ export default function SettingsPage() {
   const [notice, setNotice] = useState<string | null>(null);
   const [openEmail, setOpenEmail] = useState<EmailRecord | null>(null);
   const [openAudit, setOpenAudit] = useState<string | null>(null);
+  const [passwordForm, setPasswordForm] = useState({
+    currentPassword: '',
+    newPassword: '',
+    confirmPassword: '',
+  });
+  const [passwordSaving, setPasswordSaving] = useState(false);
+  const [passwordError, setPasswordError] = useState<string | null>(null);
+  const [passwordNotice, setPasswordNotice] = useState<string | null>(null);
 
   const canManage = user.role === 'AGENCY_OWNER' || user.role === 'MANAGER';
 
@@ -221,6 +229,35 @@ export default function SettingsPage() {
       setError(caught instanceof Error ? caught.message : 'The settings could not be saved.');
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function savePassword() {
+    setPasswordError(null);
+    setPasswordNotice(null);
+
+    if (passwordForm.newPassword !== passwordForm.confirmPassword) {
+      setPasswordError('The new passwords do not match.');
+      return;
+    }
+
+    setPasswordSaving(true);
+    try {
+      await api('/auth/password', {
+        method: 'PATCH',
+        body: JSON.stringify({
+          currentPassword: passwordForm.currentPassword,
+          newPassword: passwordForm.newPassword,
+        }),
+      });
+      setPasswordForm({ currentPassword: '', newPassword: '', confirmPassword: '' });
+      setPasswordNotice('Password updated. Use the new password next time you sign in.');
+    } catch (caught) {
+      setPasswordError(
+        caught instanceof Error ? caught.message : 'The password could not be updated.',
+      );
+    } finally {
+      setPasswordSaving(false);
     }
   }
 
@@ -965,29 +1002,121 @@ export default function SettingsPage() {
             </dl>
           </SectionCard>
 
-          <SectionCard title="Demo access" description="This is a seeded demo environment">
+          <SectionCard title="Password" description="Change your sign-in password">
+            <form
+              onSubmit={(event) => {
+                event.preventDefault();
+                void savePassword();
+              }}
+              className="space-y-2.5"
+            >
+              <div>
+                <label className="label" htmlFor="current-password">
+                  Current password
+                </label>
+                <input
+                  id="current-password"
+                  type="password"
+                  required
+                  autoComplete="current-password"
+                  className="input"
+                  value={passwordForm.currentPassword}
+                  onChange={(event) =>
+                    setPasswordForm((value) => ({
+                      ...value,
+                      currentPassword: event.target.value,
+                    }))
+                  }
+                />
+              </div>
+              <div>
+                <label className="label" htmlFor="new-password">
+                  New password
+                </label>
+                <input
+                  id="new-password"
+                  type="password"
+                  required
+                  minLength={8}
+                  autoComplete="new-password"
+                  className="input"
+                  value={passwordForm.newPassword}
+                  onChange={(event) =>
+                    setPasswordForm((value) => ({ ...value, newPassword: event.target.value }))
+                  }
+                />
+              </div>
+              <div>
+                <label className="label" htmlFor="confirm-password">
+                  Confirm new password
+                </label>
+                <input
+                  id="confirm-password"
+                  type="password"
+                  required
+                  minLength={8}
+                  autoComplete="new-password"
+                  className="input"
+                  value={passwordForm.confirmPassword}
+                  onChange={(event) =>
+                    setPasswordForm((value) => ({
+                      ...value,
+                      confirmPassword: event.target.value,
+                    }))
+                  }
+                />
+              </div>
+
+              {passwordError && (
+                <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-[0.72rem] text-red-700">
+                  {passwordError}
+                </p>
+              )}
+              {passwordNotice && (
+                <p className="rounded-lg border border-brand/25 bg-brand-soft/60 px-3 py-2 text-[0.72rem] text-ink">
+                  {passwordNotice}
+                </p>
+              )}
+
+              <button
+                type="submit"
+                disabled={passwordSaving}
+                className="btn btn-brand w-full !py-2 text-[0.75rem]"
+              >
+                {passwordSaving ? <Spinner className="text-white" /> : null}
+                {passwordSaving ? 'Updating…' : 'Update password'}
+              </button>
+            </form>
+          </SectionCard>
+
+          <SectionCard title="Team access" description="Roles and permissions">
             <div className="space-y-2.5 text-[0.72rem] leading-5 text-ink-soft">
               <p>
-                All demo accounts use the password <code className="rounded bg-cream px-1.5 py-0.5 text-[0.68rem]">Demo1234!</code>.
+                Owners and managers can invite agents and managers from the Team page.
+                Invitations are single-use and expire after seven days.
               </p>
               <div className="rounded-xl border border-line/70 bg-white px-3 py-2.5">
-                <p className="font-semibold text-ink">Marina &amp; Co.</p>
-                <p className="text-[0.66rem] text-ink-muted">owner@marinaandco.ae · manager@marinaandco.ae</p>
-                <p className="text-[0.66rem] text-ink-muted">sarah@marinaandco.ae · omar@marinaandco.ae</p>
+                <p className="font-semibold text-ink">Owners and managers</p>
+                <p className="text-[0.66rem] text-ink-muted">
+                  Full pipeline, team, settings, billing and reporting access.
+                </p>
               </div>
               <div className="rounded-xl border border-line/70 bg-white px-3 py-2.5">
-                <p className="font-semibold text-ink">Palm Gate Properties</p>
-                <p className="text-[0.66rem] text-ink-muted">owner@palmgate.ae · manager@palmgate.ae</p>
-                <p className="text-[0.66rem] text-ink-muted">fatima@palmgate.ae · hessa@palmgate.ae</p>
+                <p className="font-semibold text-ink">Agents</p>
+                <p className="text-[0.66rem] text-ink-muted">
+                  Their own leads, conversations, viewings and availability.
+                </p>
               </div>
               <div className="rounded-xl border border-line/70 bg-white px-3 py-2.5">
                 <p className="font-semibold text-ink">Platform admin</p>
-                <p className="text-[0.66rem] text-ink-muted">admin@propflow.ai</p>
+                <p className="text-[0.66rem] text-ink-muted">
+                  Agency approvals, platform settings and audit activity.
+                </p>
               </div>
             </div>
           </SectionCard>
 
-          <SectionCard title="Data & privacy" description="How the demo handles lead data">
+          <SectionCard title="Data & privacy" description="How PropFlow handles lead data">
             <div className="space-y-2.5">
               {[
                 'Every lead, conversation and viewing is scoped to one agency.',

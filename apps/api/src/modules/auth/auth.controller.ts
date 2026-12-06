@@ -4,13 +4,19 @@ import {
   Get,
   HttpCode,
   Param,
+  Patch,
   Post,
   Res,
   UnauthorizedException,
 } from '@nestjs/common';
 import type { Response } from 'express';
 import { AuthService } from './auth.service';
-import { AcceptInvitationDto, LoginDto, RegisterAgencyDto } from './auth.dto';
+import {
+  AcceptInvitationDto,
+  ChangePasswordDto,
+  LoginDto,
+  RegisterAgencyDto,
+} from './auth.dto';
 import { Public } from '../../common/auth/public.decorator';
 import { CurrentUser } from '../../common/auth/current-user.decorator';
 import type { AuthUser } from '../../common/auth/auth-user.interface';
@@ -81,5 +87,11 @@ export class AuthController {
     if (!user?.sub) throw new UnauthorizedException();
     const session = await this.auth.me(user.sub);
     return { user: session.user, agency: session.agency };
+  }
+
+  @Patch('password')
+  @HttpCode(200)
+  async changePassword(@CurrentUser() user: AuthUser, @Body() dto: ChangePasswordDto) {
+    return this.auth.changePassword(user.sub, dto.currentPassword, dto.newPassword);
   }
 }

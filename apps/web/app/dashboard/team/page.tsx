@@ -335,7 +335,7 @@ export default function TeamPage() {
           )}
           <div className="border-t border-line/70 px-4 py-3">
             <p className="text-[0.64rem] leading-5 text-ink-muted">
-              Demo tip: invitations are emailed to the mock provider. Use the copy button above to
+              Tip: invitations are emailed to the mock provider. Use the copy button above to
               open the join link and accept as the new member.
             </p>
           </div>

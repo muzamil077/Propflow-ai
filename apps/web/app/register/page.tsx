@@ -294,8 +294,8 @@ export default function RegisterPage() {
                   className="mt-0.5 h-3.5 w-3.5 shrink-0 accent-[#0E9F6E]"
                 />
                 <span className="text-[0.68rem] leading-5 text-ink-soft">
-                  I agree to the demo terms and privacy policy. I understand this is a fictional
-                  demo environment and my agency will be reviewed before it is published.
+                  I agree to the terms and privacy policy. I understand my agency will be
+                  reviewed before it is published.
                 </span>
               </label>
 

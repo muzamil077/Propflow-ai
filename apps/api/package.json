@@ -9,8 +9,9 @@
     "prisma:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
-    "db:seed": "tsx prisma/seed.ts",
-    "db:reset": "prisma migrate reset --force",
+    "db:seed": "tsx prisma/seed-demo.ts",
+    "db:seed:demo": "tsx prisma/seed-demo.ts --demo",
+    "db:reset": "prisma migrate reset --force --skip-seed",
     "db:studio": "prisma studio",
     "typecheck": "tsc --noEmit",
     "test": "jest --runInBand",
@@ -18,7 +19,7 @@
     "test:e2e": "jest --config ./test/jest-e2e.json --runInBand"
   },
   "prisma": {
-    "seed": "tsx prisma/seed.ts"
+    "seed": "tsx prisma/seed-demo.ts"
   },
   "dependencies": {
     "@nestjs/common": "^11.2.12",

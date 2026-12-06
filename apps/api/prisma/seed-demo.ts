@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { PrismaClient, type Prisma } from '@prisma/client';
 import { DEFAULT_FOLLOW_UP_STEPS, formatAed, renderTemplate } from '@propflow/shared';
 import { LEAD_SEEDS, type LeadSeed } from './seed-leads';
@@ -25,7 +26,9 @@ import {
 
 const prisma = new PrismaClient();
 
-const DEMO_PASSWORD = 'Demo1234!';
+/** Generated per run unless SEED_DEMO_PASSWORD is set. Never a shared demo password. */
+const demoPassword =
+  process.env.SEED_DEMO_PASSWORD?.trim() || randomBytes(9).toString('base64url');
 
 type AgencyKey = 'marina' | 'palm' | 'jvc';
 
@@ -264,11 +267,31 @@ function initialsAvatar(name: string): string {
 }
 
 async function main() {
+  if (!process.argv.includes('--demo')) {
+    console.log(
+      [
+        'Demo seeding is opt-in. Nothing was changed.',
+        '',
+        'This seed resets the target database and creates fictional agencies,',
+        'listings, leads and demo users. Run it only against a local database:',
+        '',
+        '  npm run db:seed:demo',
+        '',
+        'Never run it against production or your Neon database.',
+      ].join('\n'),
+    );
+    return;
+  }
+
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('Refusing to seed demo data with NODE_ENV=production.');
+  }
+
   console.log('Resetting database…');
   await resetDatabase(prisma);
 
   console.log('Creating users…');
-  const passwordHash = await hashPassword();
+  const passwordHash = await hashPassword(demoPassword);
   const users = new Map<string, { id: string; name: string }>();
   for (const definition of USERS) {
     const created = await prisma.user.create({
@@ -1047,7 +1070,6 @@ async function main() {
       key: 'demo',
       value: {
         seededAt: new Date().toISOString(),
-        password: DEMO_PASSWORD,
         agencies: AGENCIES.map((agency) => agency.slug),
       } as Prisma.InputJsonValue,
     },
@@ -1069,7 +1091,7 @@ async function main() {
 
   console.log('\nPropFlow AI demo data is ready.');
   console.table(counts);
-  console.log(`\nSign in with any demo account. Password: ${DEMO_PASSWORD}`);
+  console.log(`\nDemo account password: ${demoPassword}`);
   console.log('  admin@propflow.ai        Platform admin');
   console.log('  owner@marinaandco.ae     Marina & Co. owner');
   console.log('  manager@marinaandco.ae   Marina & Co. manager');

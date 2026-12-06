@@ -3,8 +3,12 @@
 // This package is safe to import from both the NestJS API and the Next.js app.
 // ─────────────────────────────────────────────────────────────────────────────
 
-export const ROLES = ['PLATFORM_ADMIN', 'AGENCY_OWNER', 'MANAGER', 'AGENT'] as const;
+export const ROLES = ['PLATFORM_ADMIN', 'AGENCY_OWNER', 'MANAGER', 'AGENT', 'CLIENT'] as const;
 export type Role = (typeof ROLES)[number];
+
+/** Roles that can belong to an agency team. Buyers and platform admins are separate. */
+export const TEAM_ROLES = ['AGENCY_OWNER', 'MANAGER', 'AGENT'] as const;
+export type TeamRole = (typeof TEAM_ROLES)[number];
 
 export const AGENCY_STATUSES = ['PENDING', 'APPROVED', 'SUSPENDED', 'REJECTED'] as const;
 export type AgencyStatus = (typeof AGENCY_STATUSES)[number];

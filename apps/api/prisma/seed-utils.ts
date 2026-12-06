@@ -1,10 +1,8 @@
 import type { PrismaClient } from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
 
-export const DEMO_PASSWORD = 'Demo1234!';
-
-export async function hashPassword() {
-  return bcrypt.hash(DEMO_PASSWORD, 10);
+export async function hashPassword(password: string) {
+  return bcrypt.hash(password, 10);
 }
 
 /** A date in Dubai time (UTC+4, no daylight saving). */

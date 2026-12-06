@@ -25,6 +25,7 @@ const NAV = [
   { href: '/admin/users', label: 'Users', icon: Users },
   { href: '/admin/tickets', label: 'Support', icon: LifeBuoy },
   { href: '/admin/audit', label: 'Audit', icon: History },
+  { href: '/admin/account', label: 'Account', icon: ShieldCheck },
 ];
 
 const TITLES: Array<{ match: (path: string) => boolean; title: string; subtitle?: string }> = [
@@ -34,6 +35,7 @@ const TITLES: Array<{ match: (path: string) => boolean; title: string; subtitle?
   { match: (path) => path === '/admin/users', title: 'Users', subtitle: 'Everyone across the platform' },
   { match: (path) => path === '/admin/tickets', title: 'Support', subtitle: 'Escalations raised by agencies' },
   { match: (path) => path === '/admin/audit', title: 'Audit trail', subtitle: 'Platform-wide activity' },
+  { match: (path) => path === '/admin/account', title: 'Account', subtitle: 'Your platform admin sign-in' },
 ];
 
 export default function AdminLayout({ children }: { children: ReactNode }) {
@@ -191,10 +193,10 @@ function AdminShell({ children }: { children: ReactNode }) {
 
           <div className="mt-5 border-t border-white/10 pt-4">
             <Link
-              href="/dashboard"
+              href="/admin/account"
               className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-[0.78rem] font-medium text-white/40 transition-colors hover:bg-white/[0.05] hover:text-white/80"
             >
-              <Building2 size={15} strokeWidth={1.9} /> Agency workspace
+              <ShieldCheck size={15} strokeWidth={1.9} /> Account & password
             </Link>
           </div>
         </nav>

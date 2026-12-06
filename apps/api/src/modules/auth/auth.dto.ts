@@ -23,6 +23,16 @@ export class AcceptInvitationDto {
   phone?: string;
 }
 
+export class ChangePasswordDto {
+  @IsString()
+  @MinLength(6)
+  currentPassword!: string;
+
+  @IsString()
+  @MinLength(8)
+  newPassword!: string;
+}
+
 export class RegisterAgencyDto {
   @IsString()
   @MinLength(2)

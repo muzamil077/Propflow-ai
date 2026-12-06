@@ -884,7 +884,7 @@ export default function PropertiesPage() {
                   placeholder="/images/properties/marina-living.jpg, /images/properties/palm-villa.jpg"
                 />
                 <p className="mt-1 text-[0.62rem] text-ink-muted">
-                  Leave blank to use the demo placeholder. The first image is the cover.
+                  Leave blank to use the default placeholder. The first image is the cover.
                 </p>
               </div>
 

@@ -344,7 +344,7 @@ function DashboardShell({ children }: { children: ReactNode }) {
 
           <div className="mx-1 mt-2 rounded-xl border border-emerald-400/15 bg-emerald-400/[0.07] p-3">
             <p className="flex items-center gap-1.5 text-[0.64rem] font-bold text-emerald-300">
-              <Sparkles size={11} /> Demo tip
+              <Sparkles size={11} /> Quick tip
             </p>
             <p className="mt-1 text-[0.62rem] leading-4 text-white/45">
               Open a lead and use <strong className="text-white/70">Take over</strong> to pause the

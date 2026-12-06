@@ -170,7 +170,7 @@ export default async function AgencyPage({ params }: { params: Promise<{ slug: s
                 className="shadow-2xl"
               />
               <p className="mt-3 px-1 text-center text-[0.62rem] leading-4 text-white/40">
-                Demo assistant · answers from this agency&apos;s seeded listings and approved
+                AI assistant · answers from this agency&apos;s approved listings and approved
                 knowledge. Never negotiates or invents prices.
               </p>
             </div>

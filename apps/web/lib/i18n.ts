@@ -184,7 +184,7 @@ const en = {
   'property.questionsBody':
     'The AI assistant can answer from the live listing, compare alternatives and check viewing slots.',
   'property.disclaimer':
-    'Prices and availability are provided by the listing agency and can change. The AI never negotiates, invents prices or confirms a deal — a human agent always does. This is a demo environment with fictional data.',
+    'Prices and availability are provided by the listing agency and can change. The AI never negotiates, invents prices or confirms a deal — a human agent always does. Always verify listing details with the agency before making a decision.',
   'property.listed': 'Listed',
   'property.perSqft': 'per sq ft',
   'property.call': 'Call agency',

@@ -364,7 +364,7 @@ export default function ManageViewingPage() {
 
                   <p className="mt-6 text-center text-[0.64rem] leading-5 text-ink-muted">
                     Reference {viewing.reference} · Times shown in Gulf Standard Time (UTC+4).
-                    Demo environment — fictional data.
+                    Always confirm details with the agency.
                   </p>
                 </div>
               </div>

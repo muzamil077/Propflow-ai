@@ -19,6 +19,7 @@ enum Role {
   AGENCY_OWNER
   MANAGER
   AGENT
+  CLIENT
 }
 
 enum AgencyStatus {
@@ -239,6 +240,7 @@ model User {
   avatarUrl          String?
   isActive           Boolean   @default(true)
   isPlatformAdmin    Boolean   @default(false)
+  isBuyer            Boolean   @default(false)
   languages          String[]  @default([])
   specialties        String[]  @default([])
   bio                String?   @db.Text
@@ -268,6 +270,9 @@ model User {
   availability               AgentAvailability[]
   availabilityExceptions     AvailabilityException[]
   ownerRequestsAssigned      OwnerRequest[]          @relation("OwnerRequestAssignee")
+  favorites                  Favorite[]
+  buyerLeads                 Lead[]                  @relation("LeadBuyer")
+  savedSearches              SavedSearch[]
 
   @@index([email])
 }
@@ -368,6 +373,7 @@ model Property {
   primaryLeads  Lead[]                  @relation("LeadPrimaryProperty")
   viewings      Viewing[]
   conversations AiConversation[]
+  favorites     Favorite[]
 
   @@unique([agencyId, externalRef])
   @@index([agencyId, status, purpose])
@@ -431,6 +437,7 @@ model Lead {
   intent            LeadIntent      @default(UNKNOWN)
   primaryPropertyId String?
   assignedToId      String?
+  buyerId           String?
   assignedAt        DateTime?
   lastActivityAt    DateTime        @default(now())
   lastInboundAt     DateTime?
@@ -446,6 +453,7 @@ model Lead {
   agency             Agency              @relation(fields: [agencyId], references: [id], onDelete: Cascade)
   primaryProperty    Property?           @relation("LeadPrimaryProperty", fields: [primaryPropertyId], references: [id], onDelete: SetNull)
   assignedTo         User?               @relation("LeadAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
+  buyer              User?               @relation("LeadBuyer", fields: [buyerId], references: [id], onDelete: SetNull)
   preferences        LeadPreference?
   scores             LeadScore[]
   notes              LeadNote[]
@@ -464,6 +472,7 @@ model Lead {
   @@index([agencyId, status])
   @@index([agencyId, temperature])
   @@index([assignedToId])
+  @@index([buyerId])
   @@index([agencyId, lastActivityAt])
 }
 
@@ -985,8 +994,26 @@ model SavedSearch {
   purpose       PropertyPurpose?
   filters       Json
   alertsEnabled Boolean          @default(true)
+  buyerId       String?
   createdAt     DateTime         @default(now())
   lastAlertAt   DateTime?
 
+  buyer User? @relation(fields: [buyerId], references: [id], onDelete: SetNull)
+
   @@index([email])
+  @@index([buyerId, createdAt])
+}
+
+model Favorite {
+  id         String   @id @default(cuid())
+  userId     String
+  propertyId String
+  createdAt  DateTime @default(now())
+
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  property Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, propertyId])
+  @@index([userId, createdAt])
+  @@index([propertyId])
 }

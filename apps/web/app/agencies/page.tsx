@@ -65,7 +65,7 @@ export default async function AgenciesPage() {
             <div>
               <p className="eyebrow">Agency directory</p>
               <h2 className="mt-2 text-2xl font-bold tracking-tight text-ink">
-                {agencies.length} agencies live in the demo
+                {agencies.length} agencies on the marketplace
               </h2>
             </div>
             <p className="max-w-md text-[0.82rem] leading-6 text-ink-muted">
@@ -79,7 +79,7 @@ export default async function AgenciesPage() {
               <Building2 size={28} className="mx-auto text-ink-muted" />
               <p className="mt-3 text-sm font-semibold text-ink">No approved agencies yet</p>
               <p className="mt-1 text-xs text-ink-muted">
-                Start the API and seed the demo data to populate this directory.
+                No agencies are listed yet. Approved agencies will appear here.
               </p>
             </div>
           ) : (

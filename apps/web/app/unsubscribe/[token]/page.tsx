@@ -183,7 +183,8 @@ export default function UnsubscribePage() {
                     </Link>
 
                     <p className="mt-4 text-center text-[0.64rem] leading-5 text-ink-muted">
-                      This link is unique to your record. Demo environment — fictional data.
+                      This link is unique to your record. You can change these preferences at
+                      any time.
                     </p>
                   </>
                 )}
