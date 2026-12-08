@@ -16,6 +16,7 @@ import {
   ChangePasswordDto,
   LoginDto,
   RegisterAgencyDto,
+  RegisterBuyerDto,
 } from './auth.dto';
 import { Public } from '../../common/auth/public.decorator';
 import { CurrentUser } from '../../common/auth/current-user.decorator';
@@ -51,6 +52,17 @@ export class AuthController {
   @Post('register')
   async register(@Body() dto: RegisterAgencyDto, @Res({ passthrough: true }) res: Response) {
     const session = await this.auth.register(dto);
+    setSessionCookie(res, session.token);
+    return { user: session.user, agency: session.agency };
+  }
+
+  @Public()
+  @Post('buyer/register')
+  async registerBuyer(
+    @Body() dto: RegisterBuyerDto,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const session = await this.auth.registerBuyer(dto);
     setSessionCookie(res, session.token);
     return { user: session.user, agency: session.agency };
   }

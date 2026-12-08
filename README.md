@@ -19,6 +19,13 @@ The AI is **deterministic and grounded**. It can search real listings, check ava
 - English and Urdu with RTL support
 - AI chat bubble grounded in the agency's own live listings
 
+**Buyer portal**
+
+- Self-service buyer accounts at `/register/buyer` — no agency workspace and no invitation needed
+- Saved homes, enquiries with full AI transcripts, viewings and saved searches in one private portal
+- Shared sign-in that redirects buyers to `/buyer`, agency users to `/dashboard` and platform admins to `/admin`
+- Account page for name, phone and password changes
+
 **Agency workspace**
 
 - Dashboard with lead inbox, AI transcripts, lead scoring, takeover/release and agent assignment
@@ -136,8 +143,12 @@ PropFlow does not ship shared demo logins. All accounts are real:
 | Platform admin | `ADMIN_EMAIL` + `ADMIN_PASSWORD` on API startup | Agency approvals, users, tickets, platform audit |
 | Agency owner | Public `/register` | New `PENDING` agency with a 14-day trial and the full agency workspace |
 | Manager / agent | Invitation from an owner or manager | Agency workspace, scoped by role |
+| Buyer | Public `/register/buyer` | Buyer portal only: saved homes, own enquiries, viewings, saved searches and account |
 
-- The bootstrapped platform admin can change its password from **Admin console → Account**. Agency users can change theirs from **Dashboard → Settings → Account**.
+- Buyers are `CLIENT` users with `isBuyer = true` and **no agency membership**. They cannot see agency leads, properties, analytics or any other workspace data.
+- `/api/buyer/*` requires a buyer session. Agency and admin sessions receive `403`; unauthenticated requests receive `401`.
+- Visiting `/buyer` as an agency user redirects to `/dashboard`; visiting `/dashboard` as a buyer redirects to `/buyer`.
+- The bootstrapped platform admin can change its password from **Admin console → Account**. Agency users can change theirs from **Dashboard → Settings → Account**. Buyers change theirs from **Buyer portal → Account**.
 - Registration creates a `PENDING` agency. Its listings stay private until a platform admin approves it.
 - Invitations are single-use and expire after seven days.
 - The seeded marketplace agencies are unmanaged: they keep their listings, but no demo user can sign in to them.
@@ -172,6 +183,15 @@ The agencies are unmanaged after demo-user removal, so their team sizes and publ
 7. **Admin approval** — sign in with the `ADMIN_EMAIL` / `ADMIN_PASSWORD` account, open **Agencies → JVC Homes → Approve**, then return to the marketplace. Its two JVC listings now appear and the live count becomes 16.
 8. **Saved-search alerts** — new matches are emailed by a five-minute cron. For an instant run, sign in as the platform admin and call `POST /api/demo/run-search-alerts`; the message is captured in the mock outbox and can be managed from `/saved-searches/[token]`.
 
+### Buyer walkthrough
+
+1. **Create a buyer account** — open `/register/buyer`, enter your name, email, phone and password, accept the terms and submit. You land in `/buyer`; no agency workspace is created.
+2. **Save homes** — browse the marketplace and tap the heart on any listing. Guests are sent to sign in and returned to the same page; agency accounts do not see the heart at all.
+3. **Start an enquiry** — open a home, ask the AI a question or send the inquiry form. The conversation appears under **Buyer portal → Enquiries** with the full transcript.
+4. **Save a search** — run a marketplace search while signed in and choose **Save this search**. The search is linked to your account and listed under **Saved searches**, where you can pause alerts or delete it.
+5. **Track viewings** — book a viewing through a chat or the property page. It appears under **Viewings**; open it to reschedule or cancel with the agency's manage link.
+6. **Manage your account** — update your name and phone or change your password from **Buyer portal → Account**. The email is fixed because it is your sign-in and alert address.
+
 ---
 
 ## Rules the code enforces
@@ -202,6 +222,15 @@ Public search also requires the listing's agency to be `APPROVED`. A pending or 
 
 Every dashboard query is scoped by `agencyId` from the session. Agents only see their own assigned leads; managers and owners see the agency. Platform admins are a separate role and are never given agency lead access.
 
+### Buyer isolation
+
+- Buyer routes and `/api/buyer/*` require role `CLIENT` with `isBuyer = true`. Buyers have no `AgencyMember` row and no agency-scoped access.
+- Every buyer query filters by the signed-in user: favourites by `userId`, enquiries by `Lead.buyerId`, viewings through the linked lead, and saved searches by `SavedSearch.buyerId`.
+- Requesting another buyer's enquiry returns `404`, not a redacted record.
+- Public marketplace endpoints stay open to guests. When a valid buyer session is present, a new chat, enquiry or saved search is linked to that buyer; guests are unaffected.
+- Linking applies only to activity created while signed in. Existing leads are not backfilled by matching email addresses.
+- Agencies see a buyer's name, email and phone only when that buyer sends that agency an enquiry or starts a chat. Saving a home is private to the buyer.
+
 ### Consent and follow-up
 
 Follow-ups only run when a lead has consent, has not opted out and the agency is outside quiet hours. Every message includes an unsubscribe link that suppresses future sends.
@@ -219,13 +248,43 @@ Featured placement is only available to `PROFESSIONAL` and `ENTERPRISE` agencies
 - Every email links to `/saved-searches/[token]`, where alerts can be turned off or back on.
 - The admin endpoint `POST /api/demo/run-search-alerts` runs the same job immediately.
 - With `RESEND_API_KEY` empty, emails stay in the mock outbox and are visible in **Settings → Email log**. With a key, Resend is used.
+- Searches saved while signed in to the buyer portal are linked to that account and listed under `/buyer/saved-searches`. Guests manage theirs from the emailed token link.
+
+---
+
+## Buyer portal
+
+Buyers register at `/register/buyer` and sign in through the shared `/login`. Login redirects by role: buyer → `/buyer`, agency user → `/dashboard`, platform admin → `/admin`.
+
+| Route | Purpose |
+| --- | --- |
+| `/register/buyer` | Buyer self-registration (name, email, phone, password, terms) |
+| `/login` | Shared sign-in; role-based redirect after authentication |
+| `/buyer` | Overview counts, next viewing and recent enquiries |
+| `/buyer/saved-homes` | The buyer's private shortlist |
+| `/buyer/enquiries` | Every enquiry and AI conversation started while signed in |
+| `/buyer/enquiries/[id]` | Full transcript and the home enquired about |
+| `/buyer/viewings` | Upcoming and past viewings, with links to reschedule or cancel |
+| `/buyer/saved-searches` | Account-linked searches; pause/resume alerts or delete |
+| `/buyer/account` | Name, phone and password; email is read-only |
+
+**How activity is linked**
+
+- Saving a home creates a `Favorite` row for the buyer.
+- A public enquiry or AI chat started while signed in stores `Lead.buyerId`.
+- A viewing is reached through its lead, so it appears in the portal only when the lead belongs to the buyer.
+- A marketplace search saved while signed in stores `SavedSearch.buyerId`; alerts still go to the email on the search.
+- Public endpoints accept an optional buyer session, so guests can keep browsing, chatting, enquiring and saving searches by email as before.
+
+The portal is intentionally separate from the agency workspace: buyers never receive an `AgencyMember` row, cannot open `/dashboard` or `/admin`, and see only their own records. A network or server error shows a retry screen rather than signing the buyer out; only `401`/`403` redirects to login.
 
 ---
 
 ## Invitations and registration
 
 - Agencies can self-register at `/register`. The agency starts `PENDING`, gets a 14-day trial workspace, and stays invisible publicly until approval.
-- Owners and managers invite teammates from **Dashboard → Team**. The API creates a one-time invitation, emails a link and returns the URL.
+- Buyers self-register at `/register/buyer`. Buyer registration never creates an agency or team membership.
+- Owners and managers invite teammates from **Dashboard → Team**. The API creates a one-time invitation, emails a link and returns the URL. Only `AGENCY_OWNER`, `MANAGER` and `AGENT` roles can be invited.
 - The pending-invitation row has a copy button. The link opens `/invite/[token]`, where the invitee creates their password and joins the correct agency and role.
 - Used and expired invitations are rejected; existing accounts cannot be overwritten by an invite.
 
@@ -334,6 +393,17 @@ npm run build        # shared + API + web
 
 The Jest suite covers the 30/45-day verification policy, freshness labels, featured-plan gating and AI guardrail helpers. API checks used during development also verify that pending agencies return zero marketplace listings, agency counts exclude hidden listings, invitations accept once, and saved-search alerts only deliver newly published matches.
 
+Buyer-portal checks used during QA:
+
+- Buyer registration and shared-login redirect (`/buyer` vs `/dashboard` vs `/admin`)
+- Favourite add/remove, guest heart sign-in, agency and admin hearts hidden
+- Saved-search prefill, account linking, pause/resume and delete
+- AI chat linking to an enquiry with a full transcript
+- Viewing visibility through the linked lead, manage page and cancellation
+- Profile and password persistence, then sign-in with the new password
+- Cross-role isolation: `401` unauthenticated, `403` for agency/admin on buyer APIs, `404` for another buyer's enquiry
+- Buyer portal keeps the session on a transient API/DB error and offers **Try again**
+
 ---
 
 ## Troubleshooting
@@ -347,6 +417,8 @@ The Jest suite covers the 30/45-day verification policy, freshness labels, featu
 **No email arrived.** With no `RESEND_API_KEY`, email is intentionally captured in the mock outbox under **Settings → Email log**. Invite links can also be copied directly from **Team**.
 
 **Saved-search alerts are not arriving.** Alerts only cover listings published after the search was saved. Run `POST /api/demo/run-search-alerts` as the platform admin to process the queue immediately.
+
+**The buyer portal shows “We couldn’t open your buyer portal”.** The shell only redirects to login on `401`/`403`. A network failure or `5xx` — including a transient Neon connection reset — shows a **Try again** panel so the buyer is not logged out. Retry once the API and database are reachable.
 
 **Port already in use.** The API expects `4000` and the web app `3001`. Stop the conflicting process or change `API_PORT` and the web proxy together.
 

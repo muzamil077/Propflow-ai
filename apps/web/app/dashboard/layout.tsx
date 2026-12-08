@@ -160,6 +160,10 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
           router.replace('/admin');
           return;
         }
+        if (data.user.role === 'CLIENT') {
+          router.replace('/buyer');
+          return;
+        }
         setSession(data);
       } catch {
         router.replace('/login');

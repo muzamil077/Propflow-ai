@@ -16,6 +16,7 @@ import {
 import type { Property } from '@/lib/types';
 import { price } from '@/lib/format';
 import { useI18n } from './language';
+import { FavoriteButton } from './buyer/favorite-button';
 
 export function PropertyCard({ property }: { property: Property }) {
   const { t } = useI18n();
@@ -31,54 +32,60 @@ export function PropertyCard({ property }: { property: Property }) {
 
   return (
     <article className="card card-lift group flex flex-col overflow-hidden">
-      <Link href={`/properties/${property.id}`} className="relative block aspect-[4/3] overflow-hidden bg-sand">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src={image}
-          alt={property.images?.[0]?.alt ?? property.title}
-          className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.04]"
-        />
-        <div className="absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-3">
-          <div className="flex flex-wrap gap-1.5">
-            <span
-              className={`badge ${
-                property.purpose === 'RENT' ? 'bg-ink text-white' : 'bg-brand text-white'
-              }`}
-            >
-              {property.purpose === 'RENT' ? t['nav.rent'] : t['nav.buy']}
-            </span>
-            {verified && (
-              <span className="badge bg-white/95 text-brand-dark shadow-sm">
-                <BadgeCheck size={11} /> {t['featured.verified']}
+      <div className="relative">
+        <Link href={`/properties/${property.id}`} className="relative block aspect-[4/3] overflow-hidden bg-sand">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={image}
+            alt={property.images?.[0]?.alt ?? property.title}
+            className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.04]"
+          />
+          <div className="absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-3">
+            <div className="flex flex-wrap gap-1.5">
+              <span
+                className={`badge ${
+                  property.purpose === 'RENT' ? 'bg-ink text-white' : 'bg-brand text-white'
+                }`}
+              >
+                {property.purpose === 'RENT' ? t['nav.rent'] : t['nav.buy']}
               </span>
-            )}
-            {stale && (
-              <span className="badge bg-amber-50 text-amber-700 shadow-sm">
-                {t['property.notRecent']}
-              </span>
-            )}
-            {property.featured && (
-              <span className="badge bg-amber-400 text-ink shadow-sm">
-                <Star size={10} className="fill-ink" /> Featured
-              </span>
-            )}
-            {property.isNewProject && (
-              <span className="badge bg-white/95 text-ink shadow-sm">New project</span>
+              {verified && (
+                <span className="badge bg-white/95 text-brand-dark shadow-sm">
+                  <BadgeCheck size={11} /> {t['featured.verified']}
+                </span>
+              )}
+              {stale && (
+                <span className="badge bg-amber-50 text-amber-700 shadow-sm">
+                  {t['property.notRecent']}
+                </span>
+              )}
+              {property.featured && (
+                <span className="badge bg-amber-400 text-ink shadow-sm">
+                  <Star size={10} className="fill-ink" /> Featured
+                </span>
+              )}
+              {property.isNewProject && (
+                <span className="badge bg-white/95 text-ink shadow-sm">New project</span>
+              )}
+            </div>
+            {property.furnished && (
+              <span className="badge bg-white/95 text-ink shadow-sm">Furnished</span>
             )}
           </div>
-          {property.furnished && (
-            <span className="badge bg-white/95 text-ink shadow-sm">Furnished</span>
-          )}
-        </div>
-        <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-ink/80 to-transparent px-3 pb-2.5 pt-8">
-          <p className="text-lg font-extrabold tracking-tight text-white">
-            {price(property.priceMinor)}
-            {property.purpose === 'RENT' && (
-              <span className="ms-1 text-[0.65rem] font-medium text-white/70">/ year</span>
-            )}
-          </p>
-        </div>
-      </Link>
+          <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-ink/80 to-transparent px-3 pb-2.5 pt-8">
+            <p className="pe-9 text-lg font-extrabold tracking-tight text-white">
+              {price(property.priceMinor)}
+              {property.purpose === 'RENT' && (
+                <span className="ms-1 text-[0.65rem] font-medium text-white/70">/ year</span>
+              )}
+            </p>
+          </div>
+        </Link>
+        <FavoriteButton
+          propertyId={property.id}
+          className="absolute bottom-2.5 end-2.5 z-10"
+        />
+      </div>
 
       <div className="flex flex-1 flex-col p-4">
         <Link href={`/properties/${property.id}`} className="group/title">

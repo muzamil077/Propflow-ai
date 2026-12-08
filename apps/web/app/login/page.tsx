@@ -42,14 +42,26 @@ export default function LoginPage() {
         );
       }
       const requested = new URLSearchParams(window.location.search).get('next');
-      const fallback = data.user.role === 'PLATFORM_ADMIN' ? '/admin' : '/dashboard';
-      const destination =
+      const safeRequested =
         requested &&
-        (data.user.role === 'PLATFORM_ADMIN'
-          ? requested.startsWith('/admin')
-          : requested.startsWith('/dashboard'))
+        requested.startsWith('/') &&
+        !requested.startsWith('//') &&
+        !requested.startsWith('/login')
           ? requested
-          : fallback;
+          : null;
+      let destination: string;
+      if (data.user.role === 'PLATFORM_ADMIN') {
+        destination = safeRequested?.startsWith('/admin') ? safeRequested : '/admin';
+      } else if (data.user.role === 'CLIENT') {
+        destination =
+          safeRequested &&
+          !safeRequested.startsWith('/dashboard') &&
+          !safeRequested.startsWith('/admin')
+            ? safeRequested
+            : '/buyer';
+      } else {
+        destination = safeRequested?.startsWith('/dashboard') ? safeRequested : '/dashboard';
+      }
       router.push(destination);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Could not sign in.');
@@ -69,7 +81,7 @@ export default function LoginPage() {
 
           <div className="mt-16 max-w-md">
             <span className="badge bg-white/10 text-emerald-200">
-              <Sparkles size={11} /> Agency workspace
+              <Sparkles size={11} /> Agency workspace & buyer portal
             </span>
             <h1 className="mt-5 text-4xl font-bold leading-[1.05] tracking-[-0.04em] xl:text-[3.2rem]">
               Every lead answered.
@@ -213,7 +225,13 @@ export default function LoginPage() {
             <p className="mt-5 text-center text-[0.72rem] text-ink-muted">
               New agency?{' '}
               <Link href="/register" className="font-semibold text-brand-dark hover:underline">
-                Create an account
+                Create an agency account
+              </Link>
+            </p>
+            <p className="mt-1.5 text-center text-[0.72rem] text-ink-muted">
+              Looking for a home?{' '}
+              <Link href="/register/buyer" className="font-semibold text-brand-dark hover:underline">
+                Create a buyer account
               </Link>
             </p>
             <p className="mt-1.5 text-center text-[0.72rem] text-ink-muted">

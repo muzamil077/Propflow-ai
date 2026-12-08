@@ -684,15 +684,23 @@ export class PublicService {
     };
   }
 
-  async createSavedSearch(dto: SavedSearchDto) {
+  async createSavedSearch(dto: SavedSearchDto, buyerId?: string) {
+    const buyer = buyerId
+      ? await this.prisma.user.findFirst({
+          where: { id: buyerId, isBuyer: true, isActive: true },
+          select: { id: true, email: true },
+        })
+      : null;
+
     const saved = await this.prisma.savedSearch.create({
       data: {
         token: token(24),
-        email: dto.email.toLowerCase().trim(),
+        email: (buyer?.email ?? dto.email).toLowerCase().trim(),
         name: dto.name?.trim() || null,
         purpose: dto.purpose,
         filters: dto.filters as Prisma.InputJsonValue,
         alertsEnabled: dto.alertsEnabled ?? true,
+        buyerId: buyer?.id ?? null,
       },
     });
 
@@ -765,13 +773,20 @@ export class PublicService {
     return this.properties.publicListing(id);
   }
 
-  async createInquiry(slug: string, dto: InquiryDto) {
+  async createInquiry(slug: string, dto: InquiryDto, buyerId?: string) {
     const agency = await this.prisma.agency.findFirst({
       where: { slug, status: 'APPROVED' },
       include: { settings: true },
     });
     if (!agency) throw new NotFoundException('Agency not found.');
-    if (!dto.email && !dto.phone) {
+
+    const buyer = buyerId
+      ? await this.prisma.user.findFirst({
+          where: { id: buyerId, isBuyer: true, isActive: true },
+          select: { id: true, email: true },
+        })
+      : null;
+    if (!dto.email && !dto.phone && !buyer?.email) {
       throw new BadRequestException('Please add an email or phone number so the team can reach you.');
     }
 
@@ -806,8 +821,9 @@ export class PublicService {
           data: {
             firstName: dto.firstName.trim(),
             lastName: dto.lastName?.trim() || existing.lastName,
-            email: email ?? existing.email,
+            email: email ?? existing.email ?? buyer?.email ?? null,
             phone: phone ?? existing.phone,
+            ...(buyer && !existing.buyerId ? { buyerId: buyer.id } : {}),
             lastActivityAt: new Date(),
             lastInboundAt: new Date(),
             status: existing.status === 'NEW' ? 'QUALIFYING' : existing.status,
@@ -834,8 +850,9 @@ export class PublicService {
           reference: reference('LD'),
           firstName: dto.firstName.trim(),
           lastName: dto.lastName?.trim() || null,
-          email: email ?? null,
+          email: email ?? buyer?.email ?? null,
           phone: phone ?? null,
+          buyerId: buyer?.id ?? null,
           source: 'WEBSITE_FORM',
           status: 'QUALIFYING',
           intent: property ? (property.purpose === 'RENT' ? 'RENT' : 'BUY') : 'UNKNOWN',
@@ -893,7 +910,7 @@ export class PublicService {
       action: 'lead.created_from_form',
       entity: 'Lead',
       entityId: lead.id,
-      after: { propertyId: property?.id ?? null, source: 'WEBSITE_FORM' },
+      after: { propertyId: property?.id ?? null, source: 'WEBSITE_FORM', buyerId: buyer?.id ?? null },
     });
 
     return {

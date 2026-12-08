@@ -10,7 +10,7 @@ import { JwtService } from '@nestjs/jwt';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { DEFAULT_FOLLOW_UP_STEPS, slugify, type Role } from '@propflow/shared';
 import * as bcrypt from 'bcryptjs';
-import { AcceptInvitationDto, RegisterAgencyDto } from './auth.dto';
+import { AcceptInvitationDto, RegisterAgencyDto, RegisterBuyerDto } from './auth.dto';
 import type { AuthUser } from '../../common/auth/auth-user.interface';
 
 @Injectable()
@@ -42,6 +42,8 @@ export class AuthService {
 
     if (user.isPlatformAdmin) {
       role = 'PLATFORM_ADMIN';
+    } else if (user.isBuyer) {
+      role = 'CLIENT';
     } else {
       const membership = user.memberships[0];
       if (!membership) {
@@ -78,6 +80,7 @@ export class AuthService {
         role,
         agencyId,
         isPlatformAdmin: user.isPlatformAdmin,
+        isBuyer: user.isBuyer,
       },
       agency: agency
         ? {
@@ -188,6 +191,27 @@ export class AuthService {
       });
 
       return created;
+    });
+
+    return this.buildSession(user.id);
+  }
+
+  async registerBuyer(dto: RegisterBuyerDto) {
+    const email = dto.email.toLowerCase().trim();
+    const existing = await this.prisma.user.findUnique({ where: { email } });
+    if (existing) {
+      throw new ConflictException('An account with this email already exists. Sign in instead.');
+    }
+
+    const passwordHash = await bcrypt.hash(dto.password, 12);
+    const user = await this.prisma.user.create({
+      data: {
+        email,
+        name: dto.name.trim(),
+        phone: dto.phone?.trim() || null,
+        passwordHash,
+        isBuyer: true,
+      },
     });
 
     return this.buildSession(user.id);

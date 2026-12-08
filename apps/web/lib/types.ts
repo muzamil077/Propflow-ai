@@ -4,9 +4,10 @@ export interface SessionUser {
   name: string;
   phone?: string | null;
   avatarUrl?: string | null;
-  role: 'PLATFORM_ADMIN' | 'AGENCY_OWNER' | 'MANAGER' | 'AGENT';
+  role: 'PLATFORM_ADMIN' | 'AGENCY_OWNER' | 'MANAGER' | 'AGENT' | 'CLIENT';
   agencyId: string | null;
   isPlatformAdmin: boolean;
+  isBuyer?: boolean;
 }
 
 export interface SessionAgency {
@@ -918,3 +919,183 @@ export interface PublicViewing {
   };
   agent: { id: string; name: string; email?: string };
 }
+
+// ── Buyer portal ─────────────────────────────────────────────────────────────
+
+export interface BuyerProfile {
+  id: string;
+  name: string;
+  email: string;
+  phone?: string | null;
+  createdAt?: string;
+}
+
+export interface BuyerAgency {
+  id: string;
+  name: string;
+  slug: string;
+  brandColor: string;
+  phone?: string | null;
+  email?: string | null;
+}
+
+export interface BuyerPropertySummary {
+  id: string;
+  title: string;
+  community: string;
+  priceMinor: string;
+  purpose?: string;
+  image: string | null;
+}
+
+export interface BuyerOverviewData {
+  profile: BuyerProfile;
+  counts: {
+    favorites: number;
+    enquiries: number;
+    savedSearches: number;
+    viewings: number;
+  };
+  nextViewing: {
+    id: string;
+    reference: string;
+    startsAt: string;
+    endsAt: string;
+    status: string;
+    manageToken: string;
+    property: {
+      id: string;
+      title: string;
+      community: string;
+      image: string | null;
+    } | null;
+    agency: BuyerAgency;
+    agent: { id: string; name: string } | null;
+  } | null;
+  recentEnquiries: BuyerEnquiry[];
+}
+
+export interface BuyerFavorite {
+  id: string;
+  propertyId: string;
+  createdAt: string;
+  available: boolean;
+  property: {
+    id: string;
+    title: string;
+    community: string;
+    purpose: 'SALE' | 'RENT' | string;
+    type: string;
+    status: string;
+    priceMinor: string;
+    currency: string;
+    bedrooms: number;
+    bathrooms: number;
+    sizeSqft: number;
+    lastConfirmedAt: string | null;
+    daysSinceConfirmed: number | null;
+    verification: string;
+    images: PropertyImage[];
+    agency: { id: string; name: string; slug: string; brandColor: string };
+  };
+}
+
+export interface BuyerEnquiry {
+  id: string;
+  reference: string;
+  status: string;
+  temperature: string;
+  intent: string;
+  createdAt: string;
+  lastActivityAt: string;
+  agency: BuyerAgency;
+  property: {
+    id: string;
+    title: string;
+    community: string;
+    priceMinor: string;
+    purpose: string;
+    image: string | null;
+  } | null;
+  conversation: {
+    id: string;
+    mode: 'AI' | 'HUMAN' | 'CLOSED';
+    lastMessageAt: string;
+    lastMessage: {
+      role: string;
+      content: string;
+      createdAt: string;
+    } | null;
+  } | null;
+}
+
+export interface BuyerEnquiryDetail {
+  id: string;
+  reference: string;
+  status: string;
+  temperature: string;
+  intent: string;
+  firstName: string;
+  lastName?: string | null;
+  email?: string | null;
+  phone?: string | null;
+  createdAt: string;
+  lastActivityAt: string;
+  agency: BuyerAgency;
+  properties: Array<{
+    id: string;
+    title: string;
+    community: string;
+    priceMinor: string;
+    images: Array<{ url: string; alt?: string | null }>;
+  }>;
+  conversations: Array<{
+    id: string;
+    mode: 'AI' | 'HUMAN' | 'CLOSED';
+    lastMessageAt: string;
+    assignedAgent: { id: string; name: string } | null;
+    messages: Array<{
+      id: string;
+      role: string;
+      content: string;
+      createdAt: string;
+      agentName: string | null;
+    }>;
+  }>;
+  viewings: BuyerEnquiryViewing[];
+}
+
+export interface BuyerEnquiryViewing {
+  id: string;
+  reference: string;
+  startsAt: string;
+  endsAt: string;
+  status: string;
+  manageToken: string;
+  property: {
+    id: string;
+    title: string;
+    community: string;
+    image: string | null;
+  } | null;
+  agent: { id: string; name: string } | null;
+}
+
+export interface BuyerViewing extends BuyerEnquiryViewing {
+  notes?: string | null;
+  agency: BuyerAgency;
+  leadReference: string;
+}
+
+export interface BuyerSavedSearch {
+  id: string;
+  token: string;
+  name: string | null;
+  email: string;
+  purpose: string | null;
+  filters: Record<string, unknown>;
+  alertsEnabled: boolean;
+  createdAt: string;
+  lastAlertAt: string | null;
+}
+

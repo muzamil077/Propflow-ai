@@ -55,7 +55,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
         const data = (await response.json()) as Session;
         if (!active) return;
         if (data.user.role !== 'PLATFORM_ADMIN') {
-          router.replace('/dashboard');
+          router.replace(data.user.role === 'CLIENT' ? '/buyer' : '/dashboard');
           return;
         }
         setSession(data);

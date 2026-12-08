@@ -21,6 +21,7 @@ import { AnalyticsModule } from './modules/analytics/analytics.module';
 import { AdminModule } from './modules/admin/admin.module';
 import { PublicModule } from './modules/public/public.module';
 import { OwnerRequestsModule } from './modules/owner-requests/owner-requests.module';
+import { BuyerModule } from './modules/buyer/buyer.module';
 import { DemoModule } from './modules/demo/demo.module';
 
 @Module({
@@ -43,6 +44,7 @@ import { DemoModule } from './modules/demo/demo.module';
     AdminModule,
     PublicModule,
     OwnerRequestsModule,
+    BuyerModule,
     DemoModule,
   ],
   controllers: [AppController],

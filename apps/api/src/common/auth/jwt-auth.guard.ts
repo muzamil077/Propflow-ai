@@ -21,7 +21,6 @@ export class JwtAuthGuard implements CanActivate {
       context.getHandler(),
       context.getClass(),
     ]);
-    if (isPublic) return true;
 
     const request = context.switchToHttp().getRequest();
     const bearer = request.headers?.authorization?.startsWith('Bearer ')
@@ -29,13 +28,20 @@ export class JwtAuthGuard implements CanActivate {
       : undefined;
     const token = request.cookies?.pf_session ?? bearer;
 
-    if (!token) throw new UnauthorizedException('Please sign in to continue.');
-
-    try {
-      request.user = this.jwt.verify<AuthUser>(token);
-      return true;
-    } catch {
-      throw new UnauthorizedException('Your session has expired. Please sign in again.');
+    // Public routes still accept a session when one is present, so a signed-in
+    // buyer's marketplace activity can be linked to their account.
+    if (token) {
+      try {
+        request.user = this.jwt.verify<AuthUser>(token);
+        return true;
+      } catch {
+        if (!isPublic) {
+          throw new UnauthorizedException('Your session has expired. Please sign in again.');
+        }
+      }
     }
+
+    if (isPublic) return true;
+    throw new UnauthorizedException('Please sign in to continue.');
   }
 }

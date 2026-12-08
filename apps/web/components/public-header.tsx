@@ -7,6 +7,8 @@ import {
   BookOpen,
   Building2,
   ChevronDown,
+  Heart,
+  LayoutDashboard,
   Menu,
   Plus,
   Sparkles,
@@ -15,10 +17,29 @@ import {
 } from 'lucide-react';
 import { Logo } from './logo';
 import { LanguageSwitcher, useI18n } from './language';
+import { usePublicSession } from './auth/session-store';
 
 export function PublicHeader({ transparent = false }: { transparent?: boolean }) {
   const [open, setOpen] = useState(false);
   const { t } = useI18n();
+  const { session } = usePublicSession();
+
+  const buyer = session?.user.role === 'CLIENT';
+  const accountHref = buyer
+    ? '/buyer'
+    : session
+      ? session.user.role === 'PLATFORM_ADMIN'
+        ? '/admin'
+        : '/dashboard'
+      : '/login';
+  const accountLabel = buyer
+    ? 'My saved homes'
+    : session
+      ? session.user.role === 'PLATFORM_ADMIN'
+        ? 'Admin console'
+        : 'Dashboard'
+      : t['nav.signin'];
+  const AccountIcon = buyer ? Heart : session ? LayoutDashboard : UserRound;
 
   const primary = [
     { href: '/properties?purpose=SALE', label: t['nav.buy'] },
@@ -87,12 +108,12 @@ export function PublicHeader({ transparent = false }: { transparent?: boolean })
         <div className="hidden items-center gap-3 sm:flex">
           <LanguageSwitcher light={transparent} />
           <Link
-            href="/login"
+            href={accountHref}
             className={`inline-flex items-center gap-1.5 px-1 text-[0.76rem] font-semibold transition-colors ${
               transparent ? 'text-white/75 hover:text-white' : 'text-ink-soft hover:text-ink'
             }`}
           >
-            <UserRound size={14} /> {t['nav.signin']}
+            <AccountIcon size={14} /> {accountLabel}
           </Link>
           <Link href="/list-your-property" className="btn btn-primary btn-sm">
             <Plus size={13} /> {t['nav.list']}
@@ -194,11 +215,11 @@ export function PublicHeader({ transparent = false }: { transparent?: boolean })
               <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-line/70 pt-4">
                 <LanguageSwitcher light={transparent} />
                 <Link
-                  href="/login"
+                  href={accountHref}
                   onClick={() => setOpen(false)}
                   className="btn btn-secondary btn-sm"
                 >
-                  <UserRound size={13} /> {t['nav.signin']}
+                  <AccountIcon size={13} /> {accountLabel}
                 </Link>
               </div>
             </div>

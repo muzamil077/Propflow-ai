@@ -27,11 +27,21 @@ export class AiService {
     @Inject(AI_PROVIDER) private readonly provider: AiProvider,
   ) {}
 
-  async createSession(agencySlug: string, propertyId?: string, source?: string) {
+  async createSession(agencySlug: string, propertyId?: string, source?: string, buyerId?: string) {
     const agency = await this.prisma.agency.findFirst({
       where: { slug: agencySlug, status: 'APPROVED' },
     });
     if (!agency) throw new NotFoundException('Agency not found or not approved.');
+
+    const buyer = buyerId
+      ? await this.prisma.user.findFirst({
+          where: { id: buyerId, isBuyer: true, isActive: true },
+          select: { id: true, name: true, email: true, phone: true },
+        })
+      : null;
+    const buyerName = buyer?.name.trim().split(/\s+/) ?? [];
+    const buyerFirstName = buyerName[0] || 'Buyer';
+    const buyerLastName = buyerName.slice(1).join(' ') || null;
 
     let property = null;
     if (propertyId) {
@@ -52,7 +62,11 @@ export class AiService {
       data: {
         agencyId: agency.id,
         reference: reference('LD'),
-        firstName: 'Website visitor',
+        firstName: buyer ? buyerFirstName : 'Website visitor',
+        lastName: buyer ? buyerLastName : null,
+        email: buyer?.email ?? null,
+        phone: buyer?.phone ?? null,
+        buyerId: buyer?.id ?? null,
         source: source === 'WEBSITE_FORM' ? 'WEBSITE_FORM' : 'WEBSITE_CHAT',
         status: 'NEW',
         intent,

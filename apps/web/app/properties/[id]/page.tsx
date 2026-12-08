@@ -27,6 +27,7 @@ import { PublicHeader } from '@/components/public-header';
 import { PublicFooter } from '@/components/public-footer';
 import { PropertyGallery } from '@/components/property-gallery';
 import { PropertyCard } from '@/components/property-card';
+import { FavoriteButton } from '@/components/buyer/favorite-button';
 import { InquiryForm } from '@/components/inquiry-form';
 import { ChatWidget, OpenChatButton } from '@/components/chat-widget';
 import { serverApiSafe } from '@/lib/api';
@@ -238,9 +239,12 @@ export default async function PropertyPage({
                       {t['property.perSqft']}
                     </p>
                   )}
-                  <span className="ms-auto text-[0.7rem] text-ink-muted">
-                    {t['property.listed']} {formatDate(property.listedAt ?? property.createdAt)}
-                  </span>
+                  <div className="ms-auto flex flex-wrap items-center gap-3">
+                    <span className="text-[0.7rem] text-ink-muted">
+                      {t['property.listed']} {formatDate(property.listedAt ?? property.createdAt)}
+                    </span>
+                    <FavoriteButton propertyId={property.id} withLabel />
+                  </div>
                 </div>
 
                 <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3">

@@ -14,7 +14,7 @@ import {
   MinLength,
   ValidateNested,
 } from 'class-validator';
-import { ROLES, type Role } from '@propflow/shared';
+import { TEAM_ROLES, type TeamRole } from '@propflow/shared';
 
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 
@@ -119,8 +119,8 @@ export class InviteMemberDto {
   @IsEmail()
   email!: string;
 
-  @IsIn(ROLES)
-  role!: Role;
+  @IsIn(TEAM_ROLES)
+  role!: TeamRole;
 
   @IsOptional()
   @IsString()
@@ -129,8 +129,8 @@ export class InviteMemberDto {
 
 export class UpdateMemberDto {
   @IsOptional()
-  @IsIn(ROLES)
-  role?: Role;
+  @IsIn(TEAM_ROLES)
+  role?: TeamRole;
 
   @IsOptional()
   @IsBoolean()

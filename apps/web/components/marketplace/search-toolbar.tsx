@@ -1,12 +1,13 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { Bell, Check, List, Mail, Map, X } from 'lucide-react';
+import { Bell, Check, Heart, List, Mail, Map, X } from 'lucide-react';
 import { api } from '@/lib/api';
 import { ErrorNote, Spinner } from '@/components/ui';
 import { useI18n } from '@/components/language';
+import { usePublicSession } from '@/components/auth/session-store';
 import type { SavedSearchResponse } from '@/lib/types';
 
 export function SearchToolbar({
@@ -106,11 +107,17 @@ function SaveSearchDialog({
   onClose: () => void;
 }) {
   const { t } = useI18n();
+  const { session } = usePublicSession();
+  const buyer = session?.user.role === 'CLIENT';
   const [email, setEmail] = useState('');
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<SavedSearchResponse | null>(null);
+
+  useEffect(() => {
+    if (buyer && session) setEmail(session.user.email);
+  }, [buyer, session]);
 
   async function save() {
     setBusy(true);
@@ -163,9 +170,14 @@ function SaveSearchDialog({
             <p className="mt-2 text-[0.7rem] leading-5 text-ink-muted">
               Alerts go to {saved.email}. Every email includes a one-click unsubscribe link.
             </p>
+            {buyer && (
+              <Link href="/buyer/saved-searches" className="btn btn-primary btn-sm mt-4 w-full">
+                <Heart size={13} /> Open in my portal
+              </Link>
+            )}
             <Link
               href={`/saved-searches/${saved.token}`}
-              className="btn btn-secondary btn-sm mt-4 w-full"
+              className={`btn btn-secondary btn-sm w-full ${buyer ? 'mt-2' : 'mt-4'}`}
             >
               Manage this search
             </Link>
@@ -195,7 +207,7 @@ function SaveSearchDialog({
             </div>
             <div>
               <label className="label" htmlFor="save-email">
-                {t['search.email']}
+                {buyer ? 'Alerts email' : t['search.email']}
               </label>
               <div className="relative">
                 <Mail
@@ -206,12 +218,18 @@ function SaveSearchDialog({
                   id="save-email"
                   type="email"
                   required
+                  readOnly={buyer}
                   value={email}
                   onChange={(event) => setEmail(event.target.value)}
                   placeholder="you@example.com"
-                  className="input !ps-9"
+                  className={`input !ps-9 ${buyer ? 'bg-cream text-ink-muted' : ''}`}
                 />
               </div>
+              {buyer && (
+                <p className="mt-1.5 flex items-center gap-1 text-[0.62rem] text-brand-dark">
+                  <Check size={11} /> Saved to your buyer portal and linked to your account.
+                </p>
+              )}
             </div>
             {error && <ErrorNote message={error} />}
             <button type="submit" disabled={busy} className="btn btn-primary w-full">

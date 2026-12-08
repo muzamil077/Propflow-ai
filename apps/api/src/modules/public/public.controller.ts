@@ -11,6 +11,8 @@ import {
   SavedSearchDto,
 } from './public.dto';
 import { Public } from '../../common/auth/public.decorator';
+import { CurrentUser } from '../../common/auth/current-user.decorator';
+import type { AuthUser } from '../../common/auth/auth-user.interface';
 
 @Public()
 @Controller('public')
@@ -48,8 +50,9 @@ export class PublicController {
   }
 
   @Post('saved-searches')
-  async savedSearch(@Body() dto: SavedSearchDto) {
-    return this.publicService.createSavedSearch(dto);
+  async savedSearch(@Body() dto: SavedSearchDto, @CurrentUser() user?: AuthUser) {
+    const buyerId = user?.role === 'CLIENT' ? user.sub : undefined;
+    return this.publicService.createSavedSearch(dto, buyerId);
   }
 
   @Get('saved-searches/:token')
@@ -86,8 +89,13 @@ export class PublicController {
   }
 
   @Post('agencies/:slug/inquiries')
-  async inquiry(@Param('slug') slug: string, @Body() dto: InquiryDto) {
-    return this.publicService.createInquiry(slug, dto);
+  async inquiry(
+    @Param('slug') slug: string,
+    @Body() dto: InquiryDto,
+    @CurrentUser() user?: AuthUser,
+  ) {
+    const buyerId = user?.role === 'CLIENT' ? user.sub : undefined;
+    return this.publicService.createInquiry(slug, dto, buyerId);
   }
 
   @Get('viewings/:token')
