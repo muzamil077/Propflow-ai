@@ -17,7 +17,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   const lang = await getLang();
 
   return (
-    <html lang={lang} dir={lang === 'ur' ? 'rtl' : 'ltr'}>
+    <html lang={lang} dir={lang === 'ur' ? 'rtl' : 'ltr'} data-scroll-behavior="smooth">
       <body>
         <LanguageProvider lang={lang}>{children}</LanguageProvider>
       </body>

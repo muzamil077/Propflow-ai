@@ -1,11 +1,11 @@
 import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { PrismaClient } from '@prisma/client';
-
-// Neon can refuse the first connection after a cold start or a brief network
-// interruption. Retry with backoff so a transient outage does not stop the API
-// from booting. The final failure is still thrown so orchestration can restart
-// the process when the database stays unreachable.
-const CONNECT_RETRY_DELAYS_MS = [1000, 2000, 4000, 8000, 10000, 10000, 10000];
+import {
+  CONNECT_RETRY_DELAYS_MS,
+  QUERY_RETRY_DELAYS_MS,
+  classifyTransientPrismaError,
+  retryPrismaOperation,
+} from './prisma-retry';
 
 @Injectable()
 export class PrismaService extends PrismaClient implements OnModuleInit, OnModuleDestroy {
@@ -14,6 +14,39 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
   constructor() {
     super({
       log: process.env.NODE_ENV === 'development' ? ['warn', 'error'] : ['error'],
+    });
+
+    // Neon can refuse a query when its compute wakes up or a pooled connection
+    // resets. Retry transient read queries (and writes whose connection was
+    // never established) before surfacing the error to the request.
+    const extended = this.$extends({
+      query: {
+        $allOperations: ({ operation, args, query }) =>
+          retryPrismaOperation(
+            operation,
+            () => query(args),
+            (attempt, delayMs, error) => {
+              const failure = classifyTransientPrismaError(error) ?? 'error';
+              this.logger.warn(
+                `Transient database ${failure} during ${operation}; retrying in ${delayMs}ms (retry ${attempt}/${QUERY_RETRY_DELAYS_MS.length}).`,
+              );
+            },
+          ),
+      },
+    });
+
+    // $extends returns a new client with the query hook attached. Route client
+    // and model-delegate calls through it while keeping Nest lifecycle hooks
+    // (which are not part of the extended client) on this instance.
+    return new Proxy(this, {
+      get(target, property) {
+        const value = Reflect.get(extended, property, extended);
+        if (value !== undefined) {
+          return typeof value === 'function' ? value.bind(extended) : value;
+        }
+        const fallback = Reflect.get(target, property, target);
+        return typeof fallback === 'function' ? fallback.bind(target) : fallback;
+      },
     });
   }
 

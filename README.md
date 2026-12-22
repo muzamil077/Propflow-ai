@@ -431,7 +431,7 @@ Stop-Process -Id <PID> -Force
 
 Alternatively, run the API on another port and point the web app at it: set `API_PORT=4001` for the API and `API_URL=http://localhost:4001` for the web app.
 
-**API exits with Prisma `P1001` / can't reach Neon.** Prisma defaults to a 5-second connection timeout, which Neon cold starts can exceed. Keep `connect_timeout=20` in `DATABASE_URL` and `DIRECT_URL` (see `.env.example`). The API also retries the initial connection with backoff before exiting.
+**API exits with Prisma `P1001` / can't reach Neon.** Prisma defaults to a 5-second connection timeout, which Neon cold starts can exceed. Keep `connect_timeout=20` in `DATABASE_URL` and `DIRECT_URL` (see `.env.example`). The API also retries the initial connection with backoff before exiting, and retries transient connection failures during request queries.
 
 **Invitation link says expired or used.** Invitations are single-use and expire after seven days. Send a new one from **Team**.
 
