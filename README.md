@@ -124,6 +124,8 @@ npm run db:seed:demo
 npm run dev
 ```
 
+Run this from the repository root. `npm run dev` starts both services with prefixed `[api]` and `[web]` logs. In VS Code, open a terminal in the repository root and run the same command; use `npm run dev:api` and `npm run dev:web` in separate terminals only when you need to run or debug one service at a time.
+
 | Service | URL |
 | --- | --- |
 | Marketplace / dashboard | http://localhost:3001 |
@@ -420,7 +422,16 @@ Buyer-portal checks used during QA:
 
 **The buyer portal shows “We couldn’t open your buyer portal”.** The shell only redirects to login on `401`/`403`. A network failure or `5xx` — including a transient Neon connection reset — shows a **Try again** panel so the buyer is not logged out. Retry once the API and database are reachable.
 
-**Port already in use.** The API expects `4000` and the web app `3001`. Stop the conflicting process or change `API_PORT` and the web proxy together.
+**Port already in use (`EADDRINUSE`).** The API expects `4000` and the web app `3001`. Find and stop the process holding the port, then start PropFlow again. On Windows:
+
+```powershell
+Get-NetTCPConnection -State Listen -LocalPort 3001,4000 | Select-Object LocalPort, OwningProcess
+Stop-Process -Id <PID> -Force
+```
+
+Alternatively, run the API on another port and point the web app at it: set `API_PORT=4001` for the API and `API_URL=http://localhost:4001` for the web app.
+
+**API exits with Prisma `P1001` / can't reach Neon.** Prisma defaults to a 5-second connection timeout, which Neon cold starts can exceed. Keep `connect_timeout=20` in `DATABASE_URL` and `DIRECT_URL` (see `.env.example`). The API also retries the initial connection with backoff before exiting.
 
 **Invitation link says expired or used.** Invitations are single-use and expire after seven days. Send a new one from **Team**.
 
