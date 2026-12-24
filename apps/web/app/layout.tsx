@@ -20,10 +20,10 @@ export const metadata: Metadata = {
     type: 'website',
     images: [
       {
-        url: 'https://propflow-ai-omega.vercel.app/images/hero/dubai-skyline.jpg',
-        width: 2200,
-        height: 1467,
-        alt: 'Dubai skyline at sunset',
+        url: 'https://propflow-ai-omega.vercel.app/og-image.jpg',
+        width: 1200,
+        height: 630,
+        alt: 'PropFlow AI — Property Search Made Easy',
       },
     ],
   },
@@ -32,7 +32,7 @@ export const metadata: Metadata = {
     title: 'PropFlow AI — Dubai’s verified property marketplace',
     description:
       'Search verified Dubai property listings from approved agencies, ask an AI that only quotes real prices, and book viewings around the clock.',
-    images: ['https://propflow-ai-omega.vercel.app/images/hero/dubai-skyline.jpg'],
+    images: ['https://propflow-ai-omega.vercel.app/og-image.jpg'],
   },
 };
 
