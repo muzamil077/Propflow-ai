@@ -12,6 +12,7 @@ import {
 } from './public.dto';
 import { Public } from '../../common/auth/public.decorator';
 import { CurrentUser } from '../../common/auth/current-user.decorator';
+import { RateLimit } from '../../common/http/rate-limit.decorator';
 import type { AuthUser } from '../../common/auth/auth-user.interface';
 
 @Public()
@@ -44,11 +45,13 @@ export class PublicController {
     return this.publicService.projects();
   }
 
+  @RateLimit({ limit: 5, windowMs: 10 * 60_000 })
   @Post('owner-requests')
   async ownerRequest(@Body() dto: OwnerRequestDto) {
     return this.publicService.createOwnerRequest(dto);
   }
 
+  @RateLimit({ limit: 10, windowMs: 60_000 })
   @Post('saved-searches')
   async savedSearch(@Body() dto: SavedSearchDto, @CurrentUser() user?: AuthUser) {
     const buyerId = user?.role === 'CLIENT' ? user.sub : undefined;
@@ -60,6 +63,7 @@ export class PublicController {
     return this.publicService.savedSearch(token);
   }
 
+  @RateLimit({ limit: 20, windowMs: 60_000 })
   @Patch('saved-searches/:token')
   async updateSavedSearch(
     @Param('token') token: string,
@@ -88,6 +92,7 @@ export class PublicController {
     return this.publicService.listing(id);
   }
 
+  @RateLimit({ limit: 10, windowMs: 60_000 })
   @Post('agencies/:slug/inquiries')
   async inquiry(
     @Param('slug') slug: string,
@@ -103,11 +108,13 @@ export class PublicController {
     return this.publicService.getViewing(token);
   }
 
+  @RateLimit({ limit: 10, windowMs: 60_000 })
   @Post('viewings/:token/cancel')
   async cancelViewing(@Param('token') token: string) {
     return this.publicService.cancelViewing(token);
   }
 
+  @RateLimit({ limit: 10, windowMs: 60_000 })
   @Post('viewings/:token/reschedule')
   async rescheduleViewing(
     @Param('token') token: string,
@@ -121,6 +128,7 @@ export class PublicController {
     return this.publicService.getUnsubscribe(token);
   }
 
+  @RateLimit({ limit: 10, windowMs: 60_000 })
   @Post('unsubscribe/:token')
   async unsubscribe(@Param('token') token: string, @Body() body: { reason?: string }) {
     return this.publicService.unsubscribe(token, body?.reason);

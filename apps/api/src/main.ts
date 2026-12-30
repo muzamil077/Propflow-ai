@@ -1,12 +1,16 @@
 import 'reflect-metadata';
 import { NestFactory } from '@nestjs/core';
-import { ValidationPipe } from '@nestjs/common';
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import { Logger, ValidationPipe } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
 import compression from 'compression';
 import { AppModule } from './app.module';
-import { PrismaExceptionFilter } from './common/filters/prisma-exception.filter';
+import { readAppEnvironment } from './common/config/env';
+import { GlobalExceptionFilter } from './common/filters/global-exception.filter';
+import { requestContextMiddleware } from './common/http/request-id.middleware';
 
 // Prisma returns BigInt for money columns. JSON.stringify cannot handle BigInt,
 // so serialise it as a string while keeping full precision.
@@ -15,9 +19,17 @@ import { PrismaExceptionFilter } from './common/filters/prisma-exception.filter'
 };
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule);
+  const config = app.get(ConfigService);
+  const env = readAppEnvironment(config);
+
+  // Honour X-Forwarded-For from the configured number of proxy hops (the web
+  // app proxies /api/* to this API by default). Set TRUST_PROXY=false when the
+  // API is exposed directly without a trusted reverse proxy.
+  app.set('trust proxy', env.trustProxy);
 
   app.setGlobalPrefix('api');
+  app.use(requestContextMiddleware);
   app.use(cookieParser());
   app.use(
     helmet({
@@ -27,7 +39,7 @@ async function bootstrap() {
   );
   app.use(compression());
   app.enableCors({
-    origin: process.env.WEB_URL ?? 'http://localhost:3001',
+    origin: env.corsOrigins,
     credentials: true,
   });
   app.useGlobalPipes(
@@ -37,20 +49,25 @@ async function bootstrap() {
       forbidNonWhitelisted: false,
     }),
   );
-  app.useGlobalFilters(new PrismaExceptionFilter());
+  app.useGlobalFilters(new GlobalExceptionFilter());
+  app.enableShutdownHooks();
 
-  const config = new DocumentBuilder()
-    .setTitle('PropFlow AI API')
-    .setDescription('AI-powered real estate lead management and follow-up platform')
-    .setVersion('1.0')
-    .addCookieAuth('pf_session')
-    .build();
-  SwaggerModule.setup('api/docs', app, SwaggerModule.createDocument(app, config));
+  if (env.enableSwagger) {
+    const swaggerConfig = new DocumentBuilder()
+      .setTitle('PropFlow AI API')
+      .setDescription('AI-powered real estate lead management and follow-up platform')
+      .setVersion('1.0')
+      .addCookieAuth('pf_session')
+      .build();
+    SwaggerModule.setup('api/docs', app, SwaggerModule.createDocument(app, swaggerConfig));
+  }
 
-  const port = Number(process.env.API_PORT ?? 4000);
-  await app.listen(port);
-  // eslint-disable-next-line no-console
-  console.log(`PropFlow API running on http://localhost:${port}/api`);
+  await app.listen(env.apiPort);
+  Logger.log(`PropFlow API running on http://localhost:${env.apiPort}/api`, 'Bootstrap');
 }
 
-void bootstrap();
+void bootstrap().catch((error: unknown) => {
+  const message = error instanceof Error ? error.message : String(error);
+  Logger.error(`API failed to start: ${message}`, undefined, 'Bootstrap');
+  process.exitCode = 1;
+});

@@ -1,3 +1,4 @@
+import { ForbiddenException } from '@nestjs/common';
 import type { Role } from '@propflow/shared';
 
 export interface AuthUser {
@@ -11,7 +12,7 @@ export interface AuthUser {
 
 export function requireAgency(user: AuthUser): string {
   if (!user.agencyId) {
-    throw new Error('This action requires an agency account.');
+    throw new ForbiddenException('This action requires an agency account.');
   }
   return user.agencyId;
 }

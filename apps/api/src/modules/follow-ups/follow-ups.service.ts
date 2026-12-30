@@ -1,5 +1,6 @@
 import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
+import { JobLockService } from '../../common/jobs/job-lock.service';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { EmailService } from '../email/email.service';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -19,6 +20,12 @@ import {
   dateStringInZone,
 } from '../../common/utils/time';
 
+const FOLLOW_UP_DUE_LOCK_KEY = 'job:follow-ups-due';
+// Covers the full batch even if every provider call hits its 10s timeout.
+const FOLLOW_UP_DUE_LOCK_TTL_MS = 15 * 60_000;
+const QUIET_ENROLLMENT_LOCK_KEY = 'job:follow-ups-quiet-enrollment';
+const QUIET_ENROLLMENT_LOCK_TTL_MS = 10 * 60_000;
+
 @Injectable()
 export class FollowUpsService {
   private readonly logger = new Logger(FollowUpsService.name);
@@ -28,6 +35,7 @@ export class FollowUpsService {
     private readonly email: EmailService,
     private readonly notifications: NotificationsService,
     private readonly audit: AuditService,
+    private readonly jobLocks: JobLockService,
   ) {}
 
   async getSteps(agencyId: string) {
@@ -182,7 +190,9 @@ export class FollowUpsService {
   }
 
   async stop(leadId: string, agencyId: string, reason = 'Stopped manually') {
-    const sequence = await this.prisma.followUpSequence.findUnique({ where: { leadId } });
+    const sequence = await this.prisma.followUpSequence.findFirst({
+      where: { leadId, agencyId },
+    });
     if (!sequence) return { ok: true };
     await this.prisma.$transaction([
       this.prisma.followUpSequence.update({
@@ -209,7 +219,9 @@ export class FollowUpsService {
   }
 
   async pause(leadId: string, agencyId: string) {
-    const sequence = await this.prisma.followUpSequence.findUnique({ where: { leadId } });
+    const sequence = await this.prisma.followUpSequence.findFirst({
+      where: { leadId, agencyId },
+    });
     if (!sequence) throw new NotFoundException('This lead is not in a follow-up sequence.');
     return this.prisma.followUpSequence.update({
       where: { id: sequence.id },
@@ -218,7 +230,9 @@ export class FollowUpsService {
   }
 
   async resume(leadId: string, agencyId: string) {
-    const sequence = await this.prisma.followUpSequence.findUnique({ where: { leadId } });
+    const sequence = await this.prisma.followUpSequence.findFirst({
+      where: { leadId, agencyId },
+    });
     if (!sequence) throw new NotFoundException('This lead is not in a follow-up sequence.');
     return this.prisma.followUpSequence.update({
       where: { id: sequence.id },
@@ -227,6 +241,18 @@ export class FollowUpsService {
   }
 
   async runDue(agencyId?: string) {
+    const outcome = await this.jobLocks.runExclusive(
+      FOLLOW_UP_DUE_LOCK_KEY,
+      FOLLOW_UP_DUE_LOCK_TTL_MS,
+      () => this.processDue(agencyId),
+    );
+    if (!outcome.acquired || !outcome.result) {
+      return { due: 0, sent: 0, stopped: 0, locked: true };
+    }
+    return outcome.result;
+  }
+
+  private async processDue(agencyId?: string) {
     const now = new Date();
     const due = await this.prisma.followUpMessage.findMany({
       where: {
@@ -298,13 +324,24 @@ export class FollowUpsService {
       };
 
       if (lead.email) {
-        await this.email.send({
-          agencyId: agency.id,
-          leadId: lead.id,
-          to: lead.email,
-          subject: renderTemplate(message.subject, data),
-          body: `${renderTemplate(message.body, data)}\n\n—\nYou can stop these messages at any time: ${process.env.WEB_URL ?? 'http://localhost:3001'}/unsubscribe/${lead.unsubscribeToken ?? lead.id}`,
-        });
+        try {
+          await this.email.send({
+            agencyId: agency.id,
+            leadId: lead.id,
+            to: lead.email,
+            subject: renderTemplate(message.subject, data),
+            body: `${renderTemplate(message.body, data)}\n\n—\nYou can stop these messages at any time: ${process.env.WEB_URL ?? 'http://localhost:3001'}/unsubscribe/${lead.unsubscribeToken ?? lead.id}`,
+          });
+        } catch (error) {
+          // Leave the message PENDING so the next run retries it, and keep
+          // processing the rest of the batch.
+          this.logger.warn(
+            `Follow-up email for lead ${lead.id} failed; leaving message ${message.id} pending: ${
+              error instanceof Error ? error.message : String(error)
+            }`,
+          );
+          continue;
+        }
       }
 
       await this.prisma.followUpMessage.update({
@@ -345,11 +382,33 @@ export class FollowUpsService {
 
   @Cron(CronExpression.EVERY_MINUTE)
   async processDueMessages() {
-    await this.runDue();
+    try {
+      await this.runDue();
+    } catch (error) {
+      this.logger.error(
+        `Follow-up cron failed: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
   }
 
   @Cron('0 */15 * * * *')
   async enrollQuietLeads() {
+    try {
+      await this.jobLocks.runExclusive(
+        QUIET_ENROLLMENT_LOCK_KEY,
+        QUIET_ENROLLMENT_LOCK_TTL_MS,
+        () => this.enrollQuietLeadsUnlocked(),
+      );
+    } catch (error) {
+      this.logger.error(
+        `Quiet-lead enrollment cron failed: ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+      );
+    }
+  }
+
+  private async enrollQuietLeadsUnlocked() {
     const cutoff = new Date(Date.now() - 48 * 60 * 60 * 1000);
     const leads = await this.prisma.lead.findMany({
       where: {

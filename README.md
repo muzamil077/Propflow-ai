@@ -54,7 +54,7 @@ The AI is **deterministic and grounded**. It can search real listings, check ava
 | Auth | httpOnly `pf_session` JWT cookie, role-based guards |
 | AI | Deterministic mock provider with real tool calls (listings, availability, viewings, CRM) |
 | Email | Mock outbox by default; optional Resend provider |
-| Tests | Jest + ts-jest policy tests |
+| Tests | Jest + ts-jest policy and architecture unit tests |
 
 Money is stored as **BigInt fils** (AED × 100) and serialised as strings. No floating-point rent math.
 
@@ -131,6 +131,8 @@ Run this from the repository root. `npm run dev` starts both services with prefi
 | Marketplace / dashboard | http://localhost:3001 |
 | API | http://localhost:4000/api |
 | API health | http://localhost:4000/api/health |
+| API liveness | http://localhost:4000/api/health/live |
+| API readiness | http://localhost:4000/api/health/ready |
 
 The web app proxies `/api/*` to the API, so the browser only talks to port 3001.
 
@@ -243,6 +245,69 @@ Featured placement is only available to `PROFESSIONAL` and `ENTERPRISE` agencies
 
 ---
 
+## Architecture and operations
+
+### Startup configuration and secrets
+
+- `ConfigModule` validates the environment at boot with `validateEnv` (`apps/api/src/common/config/env.ts`). A missing `DATABASE_URL`, malformed URL/port/origin or invalid boolean stops the API immediately instead of failing later on a request.
+- With `NODE_ENV=production`, `JWT_SECRET` is required, must be at least 32 characters and must not be the example placeholder. `ENABLE_SWAGGER` defaults to `false` in production.
+- `WEB_URL` is normalized (trailing slash removed) and its origin is always allowed by CORS. Add extra browser origins with the comma-separated `CORS_ORIGINS` variable.
+- `TRUST_PROXY` sets how many reverse-proxy hops are trusted when resolving the client IP for rate limiting. The default `1` matches the web app's `/api/*` proxy. Set `TRUST_PROXY=false` if the API is exposed directly to clients without a trusted proxy.
+
+### Request IDs, logging and errors
+
+- Every request receives an `X-Request-Id` header. A valid incoming value (8–64 safe characters) is reused; otherwise a UUID is generated. Responses echo the ID.
+- Each completed request emits one structured JSON access log (`event: "http_request"`) with request ID, method, route pattern, status, duration and optional user ID. Route patterns are logged instead of raw paths, so tokens in public manage/unsubscribe URLs never reach the logs. Health-probe logs are at debug level.
+- The global exception filter returns a consistent JSON shape: `{ statusCode, message, code?, requestId? }`. Known Prisma errors map to `409`/`400`/`404`. When a transient PostgreSQL/Neon failure still fails after query retries, the API responds `503` with `Retry-After: 2` and a generic message. Unexpected errors return a generic `500` without internal details.
+- The web client (`apps/web/lib/api.ts`) uses fetch timeouts (20s browser, 15s server-side), parses JSON defensively and exposes `ApiError.requestId`. Next.js 16 error boundaries in `apps/web/app/error.tsx` and `apps/web/app/global-error.tsx` render a retry screen using `{ error, retry }`.
+
+### Health probes and shutdown
+
+| Endpoint | Purpose |
+| --- | --- |
+| `GET /api/health` | Existing health check; runs `SELECT 1` with a 5s timeout |
+| `GET /api/health/live` | Liveness probe; `200` without touching the database |
+| `GET /api/health/ready` | Readiness probe; `200` with `checks.database: "up"` or `503` with `"down"` when the database is unreachable |
+
+All three endpoints are public. `enableShutdownHooks()` is enabled so `SIGTERM`/`SIGINT` run Nest lifecycle shutdown and Prisma disconnects cleanly.
+
+### Rate limiting
+
+Decorated routes use an in-memory fixed-window limiter keyed by route bucket + client IP. Responses include `X-RateLimit-Limit`, `X-RateLimit-Remaining` and `X-RateLimit-Reset`; rejected requests receive `429` with `Retry-After`.
+
+| Route | Limit |
+| --- | --- |
+| `POST /api/auth/login` | 20 / minute |
+| `POST /api/auth/register`, `POST /api/auth/buyer/register` | 10 / 10 minutes |
+| `GET /api/auth/invitations/:token` | 60 / minute |
+| `POST /api/auth/invitations/:token/accept`, `PATCH /api/auth/password` | 10 / minute |
+| `POST /api/public/owner-requests` | 5 / 10 minutes |
+| `POST /api/public/saved-searches` | 10 / minute |
+| `PATCH /api/public/saved-searches/:token` | 20 / minute |
+| `POST /api/public/agencies/:slug/inquiries` | 10 / minute |
+| `POST /api/public/agencies/:slug/chat/sessions` | 10 / minute |
+| `POST /api/public/chat/:token/messages` | 30 / minute |
+| `POST /api/public/viewings/:token/cancel`, `POST /api/public/viewings/:token/reschedule` | 10 / minute each |
+| `POST /api/public/unsubscribe/:token` | 10 / minute |
+
+Counters are per API process. They protect a single instance and are intentionally not database-backed; use a shared gateway or edge limiter if you run multiple API replicas and need global limits.
+
+### Scheduled jobs and distributed leases
+
+- Cron jobs run through `JobLockService` (`apps/api/src/common/jobs/job-lock.service.ts`), which stores a lease in the existing `SystemSetting` table as `{ owner, expiresAt }`. Acquisition is one atomic `INSERT ... ON CONFLICT DO UPDATE ... WHERE` statement; release is owner-checked. A crashed instance's lease expires after its TTL, and a slow instance cannot release a newer owner's lease.
+- Scheduled work: saved-search alerts (every 5 minutes), follow-up due messages (every minute), quiet-lead enrollment (every 15 minutes) and viewing reminders (every minute). Manual run endpoints share the same lease and skip work while another instance holds it, returning zeroed/locked results.
+- Cron entrypoints catch and log errors so a transient Neon outage does not crash the scheduler; the next tick retries.
+- Booking and reschedule conflict checks run inside a transaction after `pg_advisory_xact_lock(hashtext('viewing-schedule:<agentId>'))`, so concurrent requests for the same agent cannot double-book, even across API instances. The advisory lock releases automatically on commit or rollback. Booking also verifies the selected agent is an active member of the agency.
+
+### Email delivery
+
+- `EmailService` writes each message as `QUEUED` before contacting Resend, then marks it `SENT` (with the provider ID) or `FAILED` (with a bounded error). Provider requests time out after 10 seconds, subjects have CR/LF stripped, and user-supplied text is HTML-escaped when rendered.
+- A provider failure throws `EmailDeliveryError` after the `FAILED` row is written. Booking/cancellation confirmations and invitations catch and log it, so an already-committed viewing, cancellation or invitation still succeeds. Follow-up messages, reminders and saved-search alerts keep their work pending and continue the rest of the batch so the next run retries.
+
+> Cron and rate-limit safety apply to every environment, but local development still needs a reachable database. If Neon is unavailable the API stays alive and returns `503` for database-backed requests until connectivity returns.
+
+---
+
 ## Saved-search alerts
 
 - `SavedSearch` stores the email, optional name, purpose, filters and an alert token.
@@ -301,7 +366,7 @@ The portal is intentionally separate from the agency workspace: buyers never rec
 | `npm run dev:web` | Web only (`:3001`) |
 | `npm run build` | Build shared, API and web |
 | `npm run typecheck` | Typecheck API and web |
-| `npm test` | Jest policy tests |
+| `npm test` | Jest policy and architecture unit tests |
 | `npm run db:deploy` | Apply committed migrations |
 | `npm run db:migrate` | Create a new migration in development |
 | `npm run db:seed` | Safety no-op; demo seeding is opt-in |
@@ -335,8 +400,17 @@ When you are ready to move off the local database:
 
    ```env
    # API service
+   NODE_ENV=production
    WEB_URL=https://your-web-domain
    API_PORT=4000
+   # Required in production: at least 32 characters, not the example placeholder.
+   JWT_SECRET=<long-random-secret>
+   # Optional extra browser origins (comma-separated); WEB_URL is always allowed.
+   CORS_ORIGINS=
+   # Set false if the API is exposed directly without a trusted reverse proxy.
+   TRUST_PROXY=1
+   # Swagger defaults to false when NODE_ENV=production.
+   ENABLE_SWAGGER=false
    ADMIN_EMAIL=you@your-domain.com
    ADMIN_PASSWORD=a-long-random-password
 
@@ -344,6 +418,8 @@ When you are ready to move off the local database:
    API_URL=https://your-api-domain
    NEXT_PUBLIC_WEB_URL=https://your-web-domain
    ```
+
+   The API fails fast at boot if required variables are missing or if a production `JWT_SECRET` is weak or still the placeholder. Point your load balancer's health checks at `/api/health/live` and `/api/health/ready`.
 
 5. Build and start:
 
@@ -353,7 +429,7 @@ When you are ready to move off the local database:
    npm run start -w @propflow/web
    ```
 
-6. Production cookies are `secure` when `NODE_ENV=production`. The API CORS origin and every emailed link use `WEB_URL`, so set it before sending invites or alerts.
+6. Production cookies are `secure` when `NODE_ENV=production`. The API CORS origins and every emailed link use `WEB_URL`, so set it before sending invites or alerts. Add other trusted browser origins to `CORS_ORIGINS`.
 
 The browser calls the web origin's `/api/*` proxy. `API_URL` is server-side only; do not expose database credentials or `JWT_SECRET` to the web bundle.
 
@@ -363,11 +439,15 @@ The browser calls the web origin's `/api/*` proxy. `API_URL` is server-side only
 
 | Variable | Used by | Notes |
 | --- | --- | --- |
+| `NODE_ENV` | API | `development` by default; set `production` in deployments |
 | `DATABASE_URL` | API | Pooled Postgres/Neon URL, `pgbouncer=true` for Neon |
 | `DIRECT_URL` | Prisma CLI | Direct URL for migrations |
-| `API_PORT` | API | Default `4000` |
+| `API_PORT` | API | Default `4000` (validated at startup) |
 | `WEB_URL` | API | Web origin for CORS, invite links, alerts and emails |
-| `JWT_SECRET` | API | Long random string; rotate before production |
+| `CORS_ORIGINS` | API | Optional comma-separated extra browser origins; `WEB_URL`'s origin is always included |
+| `TRUST_PROXY` | API | Trusted reverse-proxy hops; default `1`, set `false` if the API is directly exposed |
+| `ENABLE_SWAGGER` | API | Serve `/api/docs`; defaults to `true` outside production and `false` in production |
+| `JWT_SECRET` | API | Long random string; required in production (32+ chars, non-placeholder) |
 | `JWT_EXPIRES_IN` | API | Default `7d` |
 | `ADMIN_EMAIL` | API | Email for the bootstrapped platform admin |
 | `ADMIN_PASSWORD` | API | Used only when the admin account is first created; min 8 characters |
@@ -388,12 +468,14 @@ The browser calls the web origin's `/api/*` proxy. `API_URL` is server-side only
 ## Tests and verification
 
 ```bash
-npm test             # 16 Jest tests pass
+npm test             # 57 Jest tests across 10 suites pass
 npm run typecheck    # API + web
 npm run build        # shared + API + web
 ```
 
-The Jest suite covers the 30/45-day verification policy, freshness labels, featured-plan gating and AI guardrail helpers. API checks used during development also verify that pending agencies return zero marketplace listings, agency counts exclude hidden listings, invitations accept once, and saved-search alerts only deliver newly published matches.
+The Jest suite covers the 30/45-day verification policy, freshness labels, featured-plan gating and AI guardrail helpers, plus architecture tests for environment validation, global exception mapping (Prisma errors and `503` + `Retry-After`), rate limiting, DB-backed job leases, email outbox escaping/timeouts/failure signaling, `requireAgency`, follow-up agency scoping and lease skips, and booking/reschedule advisory-lock ordering. Runtime checks verify the health probes, `X-Request-Id` echo, CORS origin handling, structured logs (raw tokens are not logged), rate-limit headers, and the job-lock SQL against Neon.
+
+API checks used during development also verify that pending agencies return zero marketplace listings, agency counts exclude hidden listings, invitations accept once, and saved-search alerts only deliver newly published matches.
 
 Buyer-portal checks used during QA:
 
@@ -432,6 +514,12 @@ Stop-Process -Id <PID> -Force
 Alternatively, run the API on another port and point the web app at it: set `API_PORT=4001` for the API and `API_URL=http://localhost:4001` for the web app.
 
 **API exits with Prisma `P1001` / can't reach Neon.** Prisma defaults to a 5-second connection timeout, which Neon cold starts can exceed. Keep `connect_timeout=20` in `DATABASE_URL` and `DIRECT_URL` (see `.env.example`). The API also retries the initial connection with backoff before exiting, and retries transient connection failures during request queries.
+
+**A request returns `503` with `Retry-After: 2`.** The database was still unreachable after query retries. Check `/api/health/ready` and retry after a moment. Use the response's `X-Request-Id` (also returned in the JSON `requestId`) to find the matching `http_request` / `database_unavailable` log line.
+
+**A request returns `429 Too Many Requests`.** The client hit a route rate limit (see the table under **Rate limiting**). Wait for the `Retry-After` seconds. Behind a proxy, make sure `TRUST_PROXY` matches the real proxy hop count so clients are not grouped under the proxy's IP.
+
+**Cron jobs skipped a tick.** Only one API instance runs a given job at a time via the `SystemSetting` lease. If the holder crashed, the lease is taken over after its TTL (15–45 minutes depending on the job). Look for `Follow-up cron failed`, `Viewing reminder cron failed` or `Saved-search alert cron failed` log lines during database outages.
 
 **Invitation link says expired or used.** Invitations are single-use and expire after seven days. Send a new one from **Team**.
 

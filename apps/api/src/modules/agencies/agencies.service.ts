@@ -2,6 +2,7 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from '../../common/prisma/prisma.service';
@@ -19,6 +20,8 @@ import {
 
 @Injectable()
 export class AgenciesService {
+  private readonly logger = new Logger(AgenciesService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
@@ -209,12 +212,22 @@ export class AgenciesService {
       },
     });
 
-    await this.email.send({
-      agencyId,
-      to: email,
-      subject: `You're invited to join ${actor.name}'s agency on PropFlow AI`,
-      body: `Hi,\n\n${actor.name} invited you to join their team on PropFlow AI as ${dto.role.toLowerCase().replace('_', ' ')}.\n\nAccept your invitation: ${process.env.WEB_URL ?? 'http://localhost:3001'}/invite/${invitation.token}\n\nThis invitation expires in 7 days.\n\n— PropFlow AI`,
-    });
+    try {
+      await this.email.send({
+        agencyId,
+        to: email,
+        subject: `You're invited to join ${actor.name}'s agency on PropFlow AI`,
+        body: `Hi,\n\n${actor.name} invited you to join their team on PropFlow AI as ${dto.role.toLowerCase().replace('_', ' ')}.\n\nAccept your invitation: ${process.env.WEB_URL ?? 'http://localhost:3001'}/invite/${invitation.token}\n\nThis invitation expires in 7 days.\n\n— PropFlow AI`,
+      });
+    } catch (error) {
+      // The invitation already exists; failure to email it must not hide the
+      // invite link returned to the inviter.
+      this.logger.warn(
+        `Invitation email for ${email} failed: ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+      );
+    }
 
     await this.audit.log({
       agencyId,

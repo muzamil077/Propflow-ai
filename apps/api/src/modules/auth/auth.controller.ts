@@ -20,6 +20,7 @@ import {
 } from './auth.dto';
 import { Public } from '../../common/auth/public.decorator';
 import { CurrentUser } from '../../common/auth/current-user.decorator';
+import { RateLimit } from '../../common/http/rate-limit.decorator';
 import type { AuthUser } from '../../common/auth/auth-user.interface';
 
 const COOKIE_NAME = 'pf_session';
@@ -40,6 +41,7 @@ export class AuthController {
   constructor(private readonly auth: AuthService) {}
 
   @Public()
+  @RateLimit({ limit: 20, windowMs: 60_000 })
   @Post('login')
   @HttpCode(200)
   async login(@Body() dto: LoginDto, @Res({ passthrough: true }) res: Response) {
@@ -49,6 +51,7 @@ export class AuthController {
   }
 
   @Public()
+  @RateLimit({ limit: 10, windowMs: 10 * 60_000 })
   @Post('register')
   async register(@Body() dto: RegisterAgencyDto, @Res({ passthrough: true }) res: Response) {
     const session = await this.auth.register(dto);
@@ -57,6 +60,7 @@ export class AuthController {
   }
 
   @Public()
+  @RateLimit({ limit: 10, windowMs: 10 * 60_000 })
   @Post('buyer/register')
   async registerBuyer(
     @Body() dto: RegisterBuyerDto,
@@ -68,12 +72,14 @@ export class AuthController {
   }
 
   @Public()
+  @RateLimit({ limit: 60, windowMs: 60_000 })
   @Get('invitations/:token')
   async invitation(@Param('token') token: string) {
     return this.auth.invitation(token);
   }
 
   @Public()
+  @RateLimit({ limit: 10, windowMs: 60_000 })
   @Post('invitations/:token/accept')
   @HttpCode(200)
   async acceptInvitation(
@@ -101,6 +107,7 @@ export class AuthController {
     return { user: session.user, agency: session.agency };
   }
 
+  @RateLimit({ limit: 10, windowMs: 60_000 })
   @Patch('password')
   @HttpCode(200)
   async changePassword(@CurrentUser() user: AuthUser, @Body() dto: ChangePasswordDto) {

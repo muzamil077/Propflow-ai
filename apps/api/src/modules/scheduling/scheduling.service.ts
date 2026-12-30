@@ -7,6 +7,8 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
+import type { Prisma } from '@prisma/client';
+import { JobLockService } from '../../common/jobs/job-lock.service';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { EmailService } from '../email/email.service';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -32,6 +34,10 @@ export interface Slot {
   agentName: string;
 }
 
+const VIEWING_REMINDER_LOCK_KEY = 'job:viewing-reminders';
+// Covers the full batch even if every provider call hits its 10s timeout.
+const VIEWING_REMINDER_LOCK_TTL_MS = 15 * 60_000;
+
 @Injectable()
 export class SchedulingService {
   private readonly logger = new Logger(SchedulingService.name);
@@ -41,7 +47,15 @@ export class SchedulingService {
     private readonly email: EmailService,
     private readonly notifications: NotificationsService,
     private readonly audit: AuditService,
+    private readonly jobLocks: JobLockService,
   ) {}
+
+  private async lockAgentSchedule(tx: Prisma.TransactionClient, agentId: string) {
+    // Transaction-scoped advisory lock serialises concurrent bookings for the
+    // same agent across API instances. It is released automatically on commit
+    // or rollback, so a failed transaction cannot leak the lock.
+    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${`viewing-schedule:${agentId}`}))`;
+  }
 
   async getAvailability(agencyId: string, agentId: string) {
     const agent = await this.prisma.user.findFirst({
@@ -84,7 +98,13 @@ export class SchedulingService {
         where: { id: leadId, agencyId },
         select: { assignedToId: true },
       });
-      if (lead?.assignedToId) return lead.assignedToId;
+      if (lead?.assignedToId) {
+        const member = await this.prisma.agencyMember.findFirst({
+          where: { agencyId, userId: lead.assignedToId, isActive: true },
+          select: { userId: true },
+        });
+        if (member) return lead.assignedToId;
+      }
     }
 
     const agents = await this.prisma.agencyMember.findMany({
@@ -230,6 +250,13 @@ export class SchedulingService {
     }
 
     const agentId = input.agentId ?? (await this.pickAgent(agencyId, leadId));
+    const agentMember = await this.prisma.agencyMember.findFirst({
+      where: { agencyId, userId: agentId, isActive: true },
+      select: { userId: true },
+    });
+    if (!agentMember) {
+      throw new BadRequestException('Selected agent is not active in this agency.');
+    }
     const startsAt = new Date(input.startsAt);
     if (Number.isNaN(startsAt.getTime())) throw new BadRequestException('Invalid viewing time.');
     if (startsAt <= new Date()) throw new BadRequestException('Please choose a future time.');
@@ -237,20 +264,21 @@ export class SchedulingService {
     const duration = settings?.viewingDurationMinutes ?? 45;
     const endsAt = addMinutes(startsAt, duration);
 
-    const conflict = await this.prisma.viewing.findFirst({
-      where: {
-        agentId,
-        status: { notIn: ['CANCELLED', 'RESCHEDULED'] },
-        startsAt: { lt: endsAt },
-        endsAt: { gt: startsAt },
-      },
-    });
-    if (conflict) {
-      throw new ConflictException('That time was just booked. Please choose another slot.');
-    }
-
     const manageToken = token(28);
     const viewing = await this.prisma.$transaction(async (tx) => {
+      await this.lockAgentSchedule(tx, agentId);
+      const conflict = await tx.viewing.findFirst({
+        where: {
+          agentId,
+          status: { notIn: ['CANCELLED', 'RESCHEDULED'] },
+          startsAt: { lt: endsAt },
+          endsAt: { gt: startsAt },
+        },
+      });
+      if (conflict) {
+        throw new ConflictException('That time was just booked. Please choose another slot.');
+      }
+
       const created = await tx.viewing.create({
         data: {
           agencyId,
@@ -346,14 +374,24 @@ export class SchedulingService {
     });
 
     if (lead.email) {
-      await this.email.send({
-        agencyId,
-        leadId,
-        viewingId: viewing.id,
-        to: lead.email,
-        subject: `Your viewing is confirmed — ${property.title}`,
-        body: `Hi ${lead.firstName},\n\nYour viewing of ${property.title} in ${property.community} is confirmed for ${formatDateTime(startsAt, agency.timezone)}.\n\nReference: ${viewing.reference}\nPrice: ${formatAed(property.priceMinor)}\n\nNeed to change it? Use this link: ${process.env.WEB_URL ?? 'http://localhost:3001'}/viewing/${manageToken}\n\nBest,\n${agency.name}`,
-      });
+      try {
+        await this.email.send({
+          agencyId,
+          leadId,
+          viewingId: viewing.id,
+          to: lead.email,
+          subject: `Your viewing is confirmed — ${property.title}`,
+          body: `Hi ${lead.firstName},\n\nYour viewing of ${property.title} in ${property.community} is confirmed for ${formatDateTime(startsAt, agency.timezone)}.\n\nReference: ${viewing.reference}\nPrice: ${formatAed(property.priceMinor)}\n\nNeed to change it? Use this link: ${process.env.WEB_URL ?? 'http://localhost:3001'}/viewing/${manageToken}\n\nBest,\n${agency.name}`,
+        });
+      } catch (error) {
+        // The viewing is already committed; a notification/outbox failure must
+        // not turn a successful booking into an error for the caller.
+        this.logger.warn(
+          `Could not send booking confirmation for viewing ${viewing.id}: ${
+            error instanceof Error ? error.message : String(error)
+          }`,
+        );
+      }
     }
 
     await this.audit.log({
@@ -503,23 +541,27 @@ export class SchedulingService {
     const viewing = await this.prisma.viewing.findFirst({ where: { id, agencyId } });
     if (!viewing) throw new NotFoundException('Viewing not found.');
     const startsAt = new Date(startsAtInput);
+    if (Number.isNaN(startsAt.getTime())) throw new BadRequestException('Invalid viewing time.');
     if (startsAt <= new Date()) throw new BadRequestException('Please choose a future time.');
 
     const settings = await this.prisma.agencySettings.findUnique({ where: { agencyId } });
     const endsAt = addMinutes(startsAt, settings?.viewingDurationMinutes ?? 45);
 
-    const conflict = await this.prisma.viewing.findFirst({
-      where: {
-        id: { not: id },
-        agentId: viewing.agentId,
-        status: { notIn: ['CANCELLED', 'RESCHEDULED'] },
-        startsAt: { lt: endsAt },
-        endsAt: { gt: startsAt },
-      },
-    });
-    if (conflict) throw new ConflictException('That time is already booked. Please choose another slot.');
-
     const updated = await this.prisma.$transaction(async (tx) => {
+      await this.lockAgentSchedule(tx, viewing.agentId);
+      const conflict = await tx.viewing.findFirst({
+        where: {
+          id: { not: id },
+          agentId: viewing.agentId,
+          status: { notIn: ['CANCELLED', 'RESCHEDULED'] },
+          startsAt: { lt: endsAt },
+          endsAt: { gt: startsAt },
+        },
+      });
+      if (conflict) {
+        throw new ConflictException('That time is already booked. Please choose another slot.');
+      }
+
       await tx.viewingReminder.deleteMany({ where: { viewingId: id } });
       const result = await tx.viewing.update({
         where: { id },
@@ -594,14 +636,22 @@ export class SchedulingService {
     });
 
     if (viewing.lead.email) {
-      await this.email.send({
-        agencyId,
-        leadId: viewing.leadId,
-        viewingId: viewing.id,
-        to: viewing.lead.email,
-        subject: `Viewing cancelled — ${viewing.property.title}`,
-        body: `Hi ${viewing.lead.firstName},\n\nYour viewing of ${viewing.property.title} has been cancelled. Reply to this email if you would like to rebook.\n\nBest,\nPropFlow`,
-      });
+      try {
+        await this.email.send({
+          agencyId,
+          leadId: viewing.leadId,
+          viewingId: viewing.id,
+          to: viewing.lead.email,
+          subject: `Viewing cancelled — ${viewing.property.title}`,
+          body: `Hi ${viewing.lead.firstName},\n\nYour viewing of ${viewing.property.title} has been cancelled. Reply to this email if you would like to rebook.\n\nBest,\nPropFlow`,
+        });
+      } catch (error) {
+        this.logger.warn(
+          `Could not send cancellation email for viewing ${viewing.id}: ${
+            error instanceof Error ? error.message : String(error)
+          }`,
+        );
+      }
     }
 
     await this.audit.log({
@@ -650,7 +700,29 @@ export class SchedulingService {
   }
 
   @Cron(CronExpression.EVERY_MINUTE)
+  async reminderCron() {
+    try {
+      await this.sendDueReminders();
+    } catch (error) {
+      this.logger.error(
+        `Viewing reminder cron failed: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+  }
+
   async sendDueReminders() {
+    const outcome = await this.jobLocks.runExclusive(
+      VIEWING_REMINDER_LOCK_KEY,
+      VIEWING_REMINDER_LOCK_TTL_MS,
+      () => this.processDueReminders(),
+    );
+    if (!outcome.acquired || !outcome.result) {
+      return { processed: 0, skipped: true };
+    }
+    return outcome.result;
+  }
+
+  private async processDueReminders() {
     const now = new Date();
     const reminders = await this.prisma.viewingReminder.findMany({
       where: { status: 'PENDING', scheduledFor: { lte: now } },
@@ -685,14 +757,24 @@ export class SchedulingService {
       }
 
       if (viewing.lead.email) {
-        await this.email.send({
-          agencyId: viewing.agencyId,
-          leadId: viewing.leadId,
-          viewingId: viewing.id,
-          to: viewing.lead.email,
-          subject: `Reminder: viewing ${viewing.property.title} ${reminder.type === 'H24' ? 'tomorrow' : 'in 2 hours'}`,
-          body: `Hi ${viewing.lead.firstName},\n\nA quick reminder that your viewing of ${viewing.property.title} is scheduled for ${formatDateTime(viewing.startsAt, viewing.agency.timezone)}.\n\nReference: ${viewing.reference}\nManage: ${process.env.WEB_URL ?? 'http://localhost:3001'}/viewing/${viewing.manageToken}\n\nBest,\n${viewing.agency.name}`,
-        });
+        try {
+          await this.email.send({
+            agencyId: viewing.agencyId,
+            leadId: viewing.leadId,
+            viewingId: viewing.id,
+            to: viewing.lead.email,
+            subject: `Reminder: viewing ${viewing.property.title} ${reminder.type === 'H24' ? 'tomorrow' : 'in 2 hours'}`,
+            body: `Hi ${viewing.lead.firstName},\n\nA quick reminder that your viewing of ${viewing.property.title} is scheduled for ${formatDateTime(viewing.startsAt, viewing.agency.timezone)}.\n\nReference: ${viewing.reference}\nManage: ${process.env.WEB_URL ?? 'http://localhost:3001'}/viewing/${viewing.manageToken}\n\nBest,\n${viewing.agency.name}`,
+          });
+        } catch (error) {
+          // Leave the reminder PENDING for retry and keep processing the batch.
+          this.logger.warn(
+            `Reminder email for viewing ${viewing.id} failed; leaving reminder ${reminder.id} pending: ${
+              error instanceof Error ? error.message : String(error)
+            }`,
+          );
+          continue;
+        }
       }
 
       await this.notifications.create({

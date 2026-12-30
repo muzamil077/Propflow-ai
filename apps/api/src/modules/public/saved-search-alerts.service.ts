@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { Prisma, type SavedSearch } from '@prisma/client';
 import { formatAed, PROPERTY_TYPES, type PropertyType } from '@propflow/shared';
+import { JobLockService } from '../../common/jobs/job-lock.service';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { visibilityCutoff, verifiedCutoff } from '../../common/utils/verification';
 import { EmailService } from '../email/email.service';
@@ -12,6 +13,11 @@ interface AlertRunResult {
   listingsMatched: number;
 }
 
+const EMPTY_RESULT: AlertRunResult = { searches: 0, alertsSent: 0, listingsMatched: 0 };
+const ALERT_JOB_LOCK_KEY = 'job:saved-search-alerts';
+// Covers 200 searches even if every provider call hits its 10s timeout.
+const ALERT_JOB_LOCK_TTL_MS = 45 * 60_000;
+
 @Injectable()
 export class SavedSearchAlertsService {
   private readonly logger = new Logger(SavedSearchAlertsService.name);
@@ -20,11 +26,23 @@ export class SavedSearchAlertsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly email: EmailService,
+    private readonly jobLocks: JobLockService,
   ) {}
 
   @Cron(CronExpression.EVERY_5_MINUTES)
   async runDue() {
-    return this.run();
+    try {
+      const result = await this.run();
+      if (result.searches > 0 || result.alertsSent > 0) {
+        this.logger.log(
+          `Saved-search alerts: ${result.searches} searches, ${result.alertsSent} alerts, ${result.listingsMatched} matches`,
+        );
+      }
+    } catch (error) {
+      this.logger.error(
+        `Saved-search alert cron failed: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
   }
 
   /**
@@ -33,37 +51,44 @@ export class SavedSearchAlertsService {
    * alerts can never mention hidden, stale or unapproved-agency listings.
    */
   async run(): Promise<AlertRunResult> {
-    if (this.running) {
-      return { searches: 0, alertsSent: 0, listingsMatched: 0 };
-    }
+    if (this.running) return EMPTY_RESULT;
     this.running = true;
+    try {
+      const outcome = await this.jobLocks.runExclusive(
+        ALERT_JOB_LOCK_KEY,
+        ALERT_JOB_LOCK_TTL_MS,
+        () => this.runUnlocked(),
+      );
+      return outcome.acquired && outcome.result ? outcome.result : EMPTY_RESULT;
+    } finally {
+      this.running = false;
+    }
+  }
+
+  private async runUnlocked(): Promise<AlertRunResult> {
     let alertsSent = 0;
     let listingsMatched = 0;
     let searches = 0;
 
-    try {
-      const savedSearches = await this.prisma.savedSearch.findMany({
-        where: { alertsEnabled: true },
-        orderBy: { createdAt: 'asc' },
-        take: 200,
-      });
-      searches = savedSearches.length;
+    const savedSearches = await this.prisma.savedSearch.findMany({
+      where: { alertsEnabled: true },
+      orderBy: { createdAt: 'asc' },
+      take: 200,
+    });
+    searches = savedSearches.length;
 
-      for (const saved of savedSearches) {
-        try {
-          const matched = await this.processSearch(saved);
-          listingsMatched += matched;
-          if (matched > 0) alertsSent += 1;
-        } catch (error) {
-          this.logger.warn(
-            `Saved-search alert for ${saved.email} failed: ${
-              error instanceof Error ? error.message : String(error)
-            }`,
-          );
-        }
+    for (const saved of savedSearches) {
+      try {
+        const matched = await this.processSearch(saved);
+        listingsMatched += matched;
+        if (matched > 0) alertsSent += 1;
+      } catch (error) {
+        this.logger.warn(
+          `Saved-search alert for ${saved.email} failed: ${
+            error instanceof Error ? error.message : String(error)
+          }`,
+        );
       }
-    } finally {
-      this.running = false;
     }
 
     return { searches, alertsSent, listingsMatched };

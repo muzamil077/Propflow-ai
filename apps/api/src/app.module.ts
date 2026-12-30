@@ -2,7 +2,10 @@ import { Module } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { ConfigModule } from '@nestjs/config';
 import { ScheduleModule } from '@nestjs/schedule';
+import { validateEnv } from './common/config/env';
 import { PrismaModule } from './common/prisma/prisma.module';
+import { JobsModule } from './common/jobs/jobs.module';
+import { RateLimitGuard } from './common/http/rate-limit.guard';
 import { JwtAuthGuard } from './common/auth/jwt-auth.guard';
 import { RolesGuard } from './common/auth/roles.guard';
 import { AppController } from './app.controller';
@@ -26,9 +29,10 @@ import { DemoModule } from './modules/demo/demo.module';
 
 @Module({
   imports: [
-    ConfigModule.forRoot({ isGlobal: true }),
+    ConfigModule.forRoot({ isGlobal: true, cache: true, validate: validateEnv }),
     ScheduleModule.forRoot(),
     PrismaModule,
+    JobsModule,
     AuthModule,
     AgenciesModule,
     PropertiesModule,
@@ -49,6 +53,7 @@ import { DemoModule } from './modules/demo/demo.module';
   ],
   controllers: [AppController],
   providers: [
+    { provide: APP_GUARD, useClass: RateLimitGuard },
     { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_GUARD, useClass: RolesGuard },
   ],
